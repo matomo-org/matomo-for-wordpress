@@ -506,6 +506,381 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 		);
 	}
 
+	public function test_updateContainerVariable_should_refuse_to_change_the_value_of_a_variable_a_constrained_tag_refers_to() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Foo', 'bar' );
+					}
+				);
+
+				$this->assertSame( 'foo', $this->get_a_variable( $id_site, $container, $id_variable )['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_refuse_to_change_only_the_description_of_a_variable_a_constrained_tag_refers_to() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Foo', 'foo', 'Neutral description' );
+					}
+				);
+
+				$this->assertEmpty( $this->get_a_variable( $id_site, $container, $id_variable )['description'] );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_refuse_to_change_a_variable_a_constrained_variable_refers_to() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_custom_js_function_variable( $id_site, $container, 'a js function somebody else added', 'function () { return "{{Foo}}"; }' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Foo', 'bar' );
+					}
+				);
+
+				$this->assertSame( 'foo', $this->get_a_variable( $id_site, $container, $id_variable )['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_change_a_variable_a_constrained_tag_refers_to_for_a_user_with_unfiltered_html() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_with_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Foo', 'bar', 'Neutral description' );
+
+				$variable = $this->get_a_variable( $id_site, $container, $id_variable );
+				$this->assertSame( 'bar', $variable['parameters']['constantValue'] );
+				$this->assertSame( 'Neutral description', $variable['description'] );
+			}
+		);
+	}
+
+	public function variable_references_provider() {
+		return [
+			'through a parameter'     => [ '{{Bar}}', null, [] ],
+			'through a default value' => [ 'foo', '{{Bar}}', [] ],
+			'through a lookup table'  => [
+				'foo',
+				null,
+				[
+					[
+						'match_value' => 'foo',
+						'comparison'  => 'equals',
+						'out_value'   => '{{Bar}}',
+					],
+				],
+			],
+		];
+	}
+
+	/**
+	 * @dataProvider variable_references_provider
+	 */
+	public function test_updateContainerVariable_should_refuse_to_change_a_variable_a_constrained_tag_uses_through_another_variable( $constant_value, $default_value, $lookup_table ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $constant_value, $default_value, $lookup_table ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Bar', 'bar' );
+				$this->add_a_constant_variable( $id_site, $container, 'Foo', $constant_value, $default_value, $lookup_table );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Bar', 'baz' );
+					}
+				);
+
+				$this->assertSame( 'bar', $this->get_a_variable( $id_site, $container, $id_variable )['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	/**
+	 * @dataProvider variable_references_provider
+	 */
+	public function test_updateContainerVariable_should_change_a_variable_a_constrained_tag_uses_through_another_variable_for_a_user_with_unfiltered_html( $constant_value, $default_value, $lookup_table ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_with_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $constant_value, $default_value, $lookup_table ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Bar', 'bar' );
+				$this->add_a_constant_variable( $id_site, $container, 'Foo', $constant_value, $default_value, $lookup_table );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Bar', 'baz' );
+
+				$this->assertSame( 'baz', $this->get_a_variable( $id_site, $container, $id_variable )['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	public function unresolved_references_provider() {
+		return [
+			'the same name'                => [ '{{NeutralName}}', 'NeutralName' ],
+			'a different case'             => [ '{{NeutralName}}', 'neutralname' ],
+			'spacing inside the braces'    => [ '{{ NeutralName }}', 'NeutralName' ],
+			'spacing around the name'      => [ '{{NeutralName}}', ' NeutralName ' ],
+			'a different case and spacing' => [ '{{  neutralNAME }}', ' NeutralName' ],
+		];
+	}
+
+	/**
+	 * @dataProvider unresolved_references_provider
+	 */
+	public function test_addContainerVariable_should_refuse_a_name_a_constrained_tag_refers_to( $reference, $variable_name ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $reference, $variable_name ) {
+				$container = $this->create_a_container( $id_site );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text ' . $reference );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $variable_name ) {
+						$this->add_a_constant_variable( $id_site, $container, $variable_name, 'foo' );
+					}
+				);
+
+				$this->assertEmpty( $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
+	/**
+	 * @dataProvider unresolved_references_provider
+	 */
+	public function test_addContainerVariable_should_add_a_name_a_constrained_tag_refers_to_for_a_user_with_unfiltered_html( $reference, $variable_name ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_with_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $reference, $variable_name ) {
+				$container = $this->create_a_container( $id_site );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text ' . $reference );
+
+				$this->add_a_constant_variable( $id_site, $container, $variable_name, 'foo' );
+
+				$this->assertSame( [ trim( $variable_name ) ], $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
+	public function test_addContainerVariable_should_refuse_a_name_a_constrained_tag_uses_through_another_variable() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container = $this->create_a_container( $id_site );
+				$this->add_a_constant_variable( $id_site, $container, 'Foo', '{{Bar}}' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container ) {
+						$this->add_a_constant_variable( $id_site, $container, 'bar', 'bar' );
+					}
+				);
+
+				$this->assertSame( [ 'Foo' ], $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_refuse_to_rename_a_variable_to_a_name_a_constrained_tag_refers_to() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Unrelated', 'foo' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{NeutralName}}' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->update_a_constant_variable( $id_site, $container, $id_variable, 'neutralname', 'foo' );
+					}
+				);
+
+				$this->assertSame( 'Unrelated', $this->get_a_variable( $id_site, $container, $id_variable )['name'] );
+			}
+		);
+	}
+
+	public function test_deleteContainerVariable_should_refuse_to_delete_a_variable_a_constrained_tag_refers_to() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->delete_a_variable( $id_site, $container, $id_variable );
+					}
+				);
+
+				$this->assertSame( [ 'Foo' ], $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
+	/**
+	 * @dataProvider variable_references_provider
+	 */
+	public function test_deleteContainerVariable_should_refuse_to_delete_a_variable_a_constrained_tag_uses_through_another_variable( $constant_value, $default_value, $lookup_table ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $constant_value, $default_value, $lookup_table ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Bar', 'bar' );
+				$this->add_a_constant_variable( $id_site, $container, 'Foo', $constant_value, $default_value, $lookup_table );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->delete_a_variable( $id_site, $container, $id_variable );
+					}
+				);
+
+				$this->assertContains( 'Bar', $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
+	public function test_deleteContainerVariable_should_delete_a_variable_a_constrained_tag_uses_through_a_default_value_for_a_user_with_unfiltered_html() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_with_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Bar', 'bar' );
+				$this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo', '{{Bar}}' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->delete_a_variable( $id_site, $container, $id_variable );
+
+				$this->assertSame( [ 'Foo' ], $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_change_a_variable_no_constrained_field_uses() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Unrelated', 'foo' );
+				$this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->add_a_constant_variable( $id_site, $container, 'Other', '{{Unrelated}}' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Unrelated', 'bar', 'Neutral description' );
+
+				$variable = $this->get_a_variable( $id_site, $container, $id_variable );
+				$this->assertSame( 'bar', $variable['parameters']['constantValue'] );
+				$this->assertSame( 'Neutral description', $variable['description'] );
+			}
+		);
+	}
+
+	public function test_addContainerVariable_should_add_a_variable_no_constrained_field_refers_to() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container = $this->create_a_container( $id_site );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->add_a_constant_variable( $id_site, $container, 'Unrelated', 'foo' );
+
+				$this->assertSame( [ 'Unrelated' ], $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
+	public function test_deleteContainerVariable_should_delete_a_variable_no_constrained_field_uses() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Unrelated', 'foo' );
+				$this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_custom_html_tag( $id_site, $container, 'a custom html tag somebody else added', 'Neutral text {{Foo}}' );
+
+				$this->delete_a_variable( $id_site, $container, $id_variable );
+
+				$this->assertSame( [ 'Foo' ], $this->get_container_variable_names( $id_site, $container ) );
+			}
+		);
+	}
+
 	public function test_importContainerVersion_should_restore_the_draft_when_it_refuses_an_import_that_uses_a_constrained_tag() {
 		$this->require_tag_manager();
 
@@ -1006,16 +1381,17 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 	 * @param int    $id_site
 	 * @param array  $container what create_a_container() returned
 	 * @param string $variable_name
+	 * @param string $js_function
 	 * @return int the variable ID
 	 * @see store_a_custom_html_tag() for why this goes in through the DAO
 	 */
-	private function store_a_custom_js_function_variable( $id_site, $container, $variable_name ) {
+	private function store_a_custom_js_function_variable( $id_site, $container, $variable_name, $js_function = 'function () { return document.cookie; }' ) {
 		return StaticContainer::get( VariablesDao::class )->createVariable(
 			$id_site,
 			$container['id_version'],
 			( new CustomJsFunctionVariable() )->getId(),
 			$variable_name,
-			[ 'jsFunction' => 'function () { return document.cookie; }' ],
+			[ 'jsFunction' => $js_function ],
 			'',
 			[],
 			Date::now()->getDatetime()
@@ -1137,22 +1513,120 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 
 	/**
 	 * @param int    $id_site
-	 * @param array  $container what create_a_container() returned
+	 * @param array  $container    what create_a_container() returned
 	 * @param string $variable_name
+	 * @param string $constant_value
+	 * @param string $default_value
+	 * @param array  $lookup_table
 	 * @return int the variable ID
 	 */
-	private function add_a_constant_variable( $id_site, $container, $variable_name ) {
-		return MatomoApiRequest::processRequest(
-			'TagManager.addContainerVariable',
+	private function add_a_constant_variable( $id_site, $container, $variable_name, $constant_value = '/', $default_value = null, $lookup_table = [] ) {
+		$request = [
+			'idSite'             => $id_site,
+			'idContainer'        => $container['id_container'],
+			'idContainerVersion' => $container['id_version'],
+			'type'               => ( new ConstantVariable() )->getId(),
+			'name'               => $variable_name,
+			'parameters'         => [ 'constantValue' => $constant_value ],
+		];
+
+		if ( isset( $default_value ) ) {
+			$request['defaultValue'] = $default_value;
+		}
+
+		if ( ! empty( $lookup_table ) ) {
+			$request['lookupTable'] = $lookup_table;
+		}
+
+		return MatomoApiRequest::processRequest( 'TagManager.addContainerVariable', $request );
+	}
+
+	/**
+	 * @param int    $id_site
+	 * @param array  $container      what create_a_container() returned
+	 * @param int    $id_variable
+	 * @param string $variable_name
+	 * @param string $constant_value
+	 * @param string $description
+	 */
+	private function update_a_constant_variable( $id_site, $container, $id_variable, $variable_name, $constant_value, $description = '' ) {
+		MatomoApiRequest::processRequest(
+			'TagManager.updateContainerVariable',
 			[
 				'idSite'             => $id_site,
 				'idContainer'        => $container['id_container'],
 				'idContainerVersion' => $container['id_version'],
-				'type'               => ( new ConstantVariable() )->getId(),
+				'idVariable'         => $id_variable,
 				'name'               => $variable_name,
-				'parameters'         => [ 'constantValue' => '/' ],
+				'parameters'         => [ 'constantValue' => $constant_value ],
+				'description'        => $description,
 			]
 		);
+	}
+
+	/**
+	 * @param int   $id_site
+	 * @param array $container what create_a_container() returned
+	 * @param int   $id_variable
+	 */
+	private function delete_a_variable( $id_site, $container, $id_variable ) {
+		MatomoApiRequest::processRequest(
+			'TagManager.deleteContainerVariable',
+			[
+				'idSite'             => $id_site,
+				'idContainer'        => $container['id_container'],
+				'idContainerVersion' => $container['id_version'],
+				'idVariable'         => $id_variable,
+			]
+		);
+	}
+
+	/**
+	 * @param int   $id_site
+	 * @param array $container what create_a_container() returned
+	 * @param int   $id_variable
+	 * @return array the variable as Tag Manager reports it
+	 */
+	private function get_a_variable( $id_site, $container, $id_variable ) {
+		return MatomoApiRequest::processRequest(
+			'TagManager.getContainerVariable',
+			[
+				'idSite'             => $id_site,
+				'idContainer'        => $container['id_container'],
+				'idContainerVersion' => $container['id_version'],
+				'idVariable'         => $id_variable,
+			]
+		);
+	}
+
+	/**
+	 * @param int   $id_site
+	 * @param array $container what create_a_container() returned
+	 * @return string[]
+	 */
+	private function get_container_variable_names( $id_site, $container ) {
+		$variables = MatomoApiRequest::processRequest(
+			'TagManager.getContainerVariables',
+			[
+				'idSite'             => $id_site,
+				'idContainer'        => $container['id_container'],
+				'idContainerVersion' => $container['id_version'],
+			]
+		);
+
+		return array_values( wp_list_pluck( $variables, 'name' ) );
+	}
+
+	/**
+	 * @param callable $callback
+	 */
+	private function assert_refused_because_a_constrained_field_uses_the_variable( $callback ) {
+		try {
+			$callback();
+			$this->fail( 'the change has to be refused' );
+		} catch ( ValidatorException $e ) {
+			$this->assertStringContainsString( 'used in a place that you are not allowed to change', $e->getMessage() );
+		}
 	}
 
 	/**
