@@ -14,6 +14,7 @@
     "TagManagerNoVariableInterpolation": "Referencing another variable is not allowed here, so \"{{\" and \"}}\" cannot be used. Enter the value itself.",
     "TagManagerVariableNameBracesNotAllowed": "A variable name cannot contain \"{{\" or \"}}\", because that is how one variable refers to another.",
     "TagManagerLookupValueNotAllowed": "In a lookup table, each value to convert to has to be a single text or number. A list or a group of values cannot be used.",
+    "TagManagerVariableUsedByRestrictedField": "This variable is used in a place that you are not allowed to change, so you cannot change or delete this variable, or add a variable with this name.",
     "TagManagerUrlNotAllowed": "This is not a valid URL for this site.",
     "TagManagerUrlSchemeNotAllowed": "Only http:// and https:// URLs, or a path on this site, are allowed here.",
     "TagManagerUrlHostNotAllowed": "%1$s is not this site's address. You are not allowed to load resources from another site, so only a URL on %2$s, or a path, can be used here.",
