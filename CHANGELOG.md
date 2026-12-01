@@ -1,5 +1,9 @@
 == Changelog ===
 
+= 6.0.0 =
+* Update bundled Matomo core to 6.0.0.
+* Require PHP 8.1 or later for Matomo analytics.
+
 = 5.13.2 =
 * Bug fix: a report that a compliance policy disables, as an example Screen Resolution with the
   CNIL policy, no longer causes a fatal error on Matomo > Summary, in the WordPress dashboard widgets
