@@ -9,8 +9,6 @@
 
 namespace WpMatomo;
 
-use WpMatomo\Admin\TrackingSettings;
-
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // if accessed directly
 }
@@ -19,57 +17,73 @@ class ScriptRedirectGuard extends Feature {
 
 	const SCRIPT_DESTINATIONS = [ 'script', 'worker', 'sharedworker', 'serviceworker', 'audioworklet', 'paintworklet' ];
 
-	/**
-	 * @var Settings
-	 */
-	private $settings;
-
-	/**
-	 * @param Settings $settings
-	 */
-	public function __construct( $settings ) {
-		$this->settings = $settings;
-	}
-
 	public function is_active() {
-		return $this->settings->get_global_option( 'track_mode' ) === TrackingSettings::TRACK_MODE_TAGMANAGER;
+		return matomo_has_tag_manager();
 	}
 
 	public function register_hooks() {
-		add_filter( 'redirect_canonical', [ $this, 'refuse_script_redirect_to_upload' ], 10, 1 );
+		add_filter( 'wp_redirect', [ $this, 'refuse_script_redirect_to_upload' ], 999, 1 );
 	}
 
 	public function remove_hooks() {
-		remove_filter( 'redirect_canonical', [ $this, 'refuse_script_redirect_to_upload' ], 10 );
+		remove_filter( 'wp_redirect', [ $this, 'refuse_script_redirect_to_upload' ], 999 );
 	}
 
 	/**
-	 * @param string|false $redirect_url
+	 * @param string|false $location
 	 * @return string|false
 	 */
-	public function refuse_script_redirect_to_upload( $redirect_url ) {
+	public function refuse_script_redirect_to_upload( $location ) {
 		$destination = isset( $_SERVER['HTTP_SEC_FETCH_DEST'] )
 			? strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) )
 			: '';
 		if ( ! in_array( $destination, self::SCRIPT_DESTINATIONS, true ) ) {
-			return $redirect_url;
+			return $location;
 		}
 
-		if ( empty( $redirect_url ) ) {
-			return $redirect_url;
+		if ( empty( $location ) || ! is_string( $location ) ) {
+			return $location;
 		}
 
-		$uploads = wp_upload_dir();
-		$base    = set_url_scheme( trailingslashit( $uploads['baseurl'] ), 'https' );
-		if ( strpos( set_url_scheme( $redirect_url, 'https' ), $base ) !== 0 ) {
-			return $redirect_url;
+		if ( ! $this->is_upload_url( $location ) ) {
+			return $location;
 		}
 
-		global $wp_query;
-		$wp_query->set_404();
+		if ( isset( $GLOBALS['wp_query'] ) && $GLOBALS['wp_query'] instanceof \WP_Query ) {
+			$GLOBALS['wp_query']->set_404();
+		}
 		status_header( 404 );
 		nocache_headers();
 
 		return false;
+	}
+
+	/**
+	 * @param string $location
+	 * @return bool
+	 */
+	private function is_upload_url( $location ) {
+		$uploads = wp_upload_dir();
+		if ( empty( $uploads['baseurl'] ) ) {
+			return false;
+		}
+
+		$base   = wp_parse_url( $uploads['baseurl'] );
+		$target = wp_parse_url( $location );
+		if ( ! is_array( $base ) || ! is_array( $target ) ) {
+			return false;
+		}
+
+		if ( ! empty( $target['host'] ) ) {
+			$base_host = isset( $base['host'] ) ? strtolower( $base['host'] ) : '';
+			if ( strtolower( $target['host'] ) !== $base_host ) {
+				return false;
+			}
+		}
+
+		$base_path   = trailingslashit( isset( $base['path'] ) ? $base['path'] : '' );
+		$target_path = isset( $target['path'] ) ? $target['path'] : '';
+
+		return strpos( $target_path, $base_path ) === 0;
 	}
 }
