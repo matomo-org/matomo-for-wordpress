@@ -280,6 +280,7 @@ class WpMatomo {
 			new PluginAdminOverrides( self::$settings ),
 
 			new TrackingCode( self::$settings ),
+			new \WpMatomo\ScriptRedirectGuard(),
 			new Annotations( self::$settings ),
 
 			new \WpMatomo\NetworkActivationMigration( self::$settings ),
