@@ -221,6 +221,93 @@ class DbWordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 		$this->assertEquals( 3, $result );
 	}
 
+	public function test_rollBack_discards_changes_made_in_the_transaction() {
+		$table = Common::prefixTable( 'access' );
+
+		$this->db->beginTransaction();
+		$this->db->exec( 'update ' . $table . ' set idsite = 2' );
+		$this->assertEquals( 3, $this->db->fetchOne( 'select count(*) from ' . $table . ' where idsite = 2' ) );
+		$this->db->rollBack();
+
+		$this->assertEquals( 0, $this->db->fetchOne( 'select count(*) from ' . $table . ' where idsite = 2' ) );
+	}
+
+	public function test_rollBack_discards_changes_made_before_a_nested_beginTransaction() {
+		$table = Common::prefixTable( 'access' );
+
+		$this->db->beginTransaction();
+		$this->db->exec( 'update ' . $table . ' set idsite = 2' );
+		$this->db->beginTransaction();
+		$this->db->rollBack();
+
+		$this->assertEquals( 0, $this->db->fetchOne( 'select count(*) from ' . $table . ' where idsite = 2' ) );
+	}
+
+	public function test_rollBack_discards_changes_after_a_nested_commit() {
+		$table = Common::prefixTable( 'access' );
+
+		$this->db->beginTransaction();
+		$this->db->exec( 'update ' . $table . ' set idsite = 2' );
+		$this->db->beginTransaction();
+		$this->db->commit();
+		$this->db->rollBack();
+
+		$this->assertEquals( 0, $this->db->fetchOne( 'select count(*) from ' . $table . ' where idsite = 2' ) );
+	}
+
+	/**
+	 * @dataProvider get_transaction_end_methods
+	 */
+	public function test_beginTransaction_starts_a_new_transaction_after_the_end_query_fails( $method, $end_query ) {
+		$db = new class( $this->db->getConfig() ) extends WordPress {
+			public $failing_query = null;
+			public $sent_queries  = array();
+
+			public function exec( $sql_query ) {
+				$this->sent_queries[] = $sql_query;
+				if ( $sql_query === $this->failing_query ) {
+					throw new \Exception( 'query failed' );
+				}
+				return parent::exec( $sql_query );
+			}
+		};
+
+		$db->beginTransaction();
+		$db->failing_query = $end_query;
+		$thrown            = null;
+		try {
+			$db->$method();
+		} catch ( \Exception $e ) {
+			$thrown = $e->getMessage();
+		}
+		$this->assertEquals( 'query failed', $thrown );
+
+		$db->failing_query = null;
+		$db->beginTransaction();
+		$db->rollBack();
+
+		$this->assertEquals( array( 'START TRANSACTION', $end_query, 'START TRANSACTION', 'ROLLBACK' ), $db->sent_queries );
+	}
+
+	public function get_transaction_end_methods() {
+		return array(
+			array( 'commit', 'COMMIT' ),
+			array( 'rollBack', 'ROLLBACK' ),
+		);
+	}
+
+	public function test_commit_keeps_changes_made_in_the_transaction() {
+		$table = Common::prefixTable( 'access' );
+
+		$this->db->beginTransaction();
+		$this->db->exec( 'update ' . $table . ' set idsite = 2' );
+		$this->db->commit();
+		// sent directly, as rollBack() does nothing outside a transaction the adapter started
+		$this->db->exec( 'ROLLBACK' );
+
+		$this->assertEquals( 3, $this->db->fetchOne( 'select count(*) from ' . $table . ' where idsite = 2' ) );
+	}
+
 	public function test_update_sets_null_values_correctly() {
 		$table = Common::prefixTable( 'logger_message' );
 

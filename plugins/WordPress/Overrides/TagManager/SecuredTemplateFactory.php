@@ -76,6 +76,61 @@ class SecuredTemplateFactory
     }
 
     /**
+     * @return array<class-string, string[]> the tag parameters that the replacements restrict
+     */
+    public static function getRestrictedTagParameters()
+    {
+        return array_map('array_keys', self::tagFieldValidators());
+    }
+
+    /**
+     * @return array<class-string, string[]> the variable parameters that the replacements restrict
+     */
+    public static function getRestrictedVariableParameters()
+    {
+        return array_map('array_keys', self::variableFieldValidators());
+    }
+
+    /**
+     * @return array<class-string, array<string, \Piwik\Validators\BaseValidator[]>>
+     */
+    private static function tagFieldValidators()
+    {
+        return [
+            CustomHtmlTag::class => ['customHtml' => [new UnfilteredHtmlRequired()]],
+            CustomImageTag::class => ['customImageSrc' => [new CustomImageUrl()]],
+        ];
+    }
+
+    /**
+     * @return array<class-string, array<string, \Piwik\Validators\BaseValidator[]>>
+     */
+    private static function variableFieldValidators()
+    {
+        $restrictUrls = self::isUrlHardeningEnabled();
+        // The URL hardening flag only disables the additional restrictions introduced here.
+        // Keep the site-bound URL and endpoint extension checks that were already in place.
+        $endpointValidators = [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath($restrictUrls)];
+
+        $validators = [
+            MatomoConfigurationVariable::class => [
+                'matomoUrl' => $restrictUrls ? [new MatomoAppUrl()] : [new SiteOwnUrl()],
+                'jsEndpointCustom' => $endpointValidators,
+                'trackingEndpointCustom' => $endpointValidators,
+            ],
+            CustomJsFunctionVariable::class => ['jsFunction' => [new UnfilteredHtmlRequired()]],
+            CustomRequestProcessingVariable::class => ['jsFunction' => [new UnfilteredHtmlRequired()]],
+        ];
+
+        if ($restrictUrls) {
+            $validators[MatomoConfigurationVariable::class]['appendToTrackingUrl'] = [new NoVariableInterpolation(), new NoAuthenticationParameters()];
+            $validators[JavaScriptVariable::class] = ['variableName' => [new UnfilteredHtmlRequired()]];
+        }
+
+        return $validators;
+    }
+
+    /**
      * Prevent use of the custom HTML tag entirely. Note: if the user has `unfiltered_html`,
      * this override will not be registered (see WordPress.php).
      *
@@ -86,7 +141,7 @@ class SecuredTemplateFactory
     {
         return new class(
             $wrapped,
-            ['customHtml' => [new UnfilteredHtmlRequired()]]
+            self::tagFieldValidators()[CustomHtmlTag::class]
         ) extends CustomHtmlTag {
             use SecuredTemplate;
         };
@@ -103,7 +158,7 @@ class SecuredTemplateFactory
     {
         return new class(
             $wrapped,
-            ['customImageSrc' => [new CustomImageUrl()]]
+            self::tagFieldValidators()[CustomImageTag::class]
         ) extends CustomImageTag {
             use SecuredTemplate;
         };
@@ -121,20 +176,9 @@ class SecuredTemplateFactory
      */
     public function matomoConfigurationVariable(MatomoConfigurationVariable $wrapped)
     {
-        $restrictUrls = self::isUrlHardeningEnabled();
-        // The URL hardening flag only disables the additional restrictions introduced here.
-        // Keep the site-bound URL and endpoint extension checks that were already in place.
-        $urlValidators = $restrictUrls ? [new MatomoAppUrl()] : [new SiteOwnUrl()];
-        $endpointValidators = [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath($restrictUrls)];
-
         return new class(
             $wrapped,
-            [
-                'matomoUrl' => $urlValidators,
-                'jsEndpointCustom' => $endpointValidators,
-                'trackingEndpointCustom' => $endpointValidators,
-                'appendToTrackingUrl' => $restrictUrls ? [new NoVariableInterpolation(), new NoAuthenticationParameters()] : [],
-            ],
+            self::variableFieldValidators()[MatomoConfigurationVariable::class],
             [
                 'matomoUrl' => self::dropUrlQueryAndFragment(),
                 'jsEndpointCustom' => self::relativeTrackerEndpoint(),
@@ -157,7 +201,7 @@ class SecuredTemplateFactory
     {
         return new class(
             $wrapped,
-            ['variableName' => [new UnfilteredHtmlRequired()]]
+            self::variableFieldValidators()[JavaScriptVariable::class]
         ) extends JavaScriptVariable {
             use SecuredTemplate;
         };
@@ -174,7 +218,7 @@ class SecuredTemplateFactory
     {
         return new class(
             $wrapped,
-            ['jsFunction' => [new UnfilteredHtmlRequired()]]
+            self::variableFieldValidators()[CustomJsFunctionVariable::class]
         ) extends CustomJsFunctionVariable {
             use SecuredTemplate;
         };
@@ -192,7 +236,7 @@ class SecuredTemplateFactory
     {
         return new class(
             $wrapped,
-            ['jsFunction' => [new UnfilteredHtmlRequired()]]
+            self::variableFieldValidators()[CustomRequestProcessingVariable::class]
         ) extends CustomRequestProcessingVariable {
             use SecuredTemplate;
         };
