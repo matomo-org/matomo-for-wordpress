@@ -12,7 +12,10 @@ use Piwik\Piwik;
 use Piwik\Validators\BaseValidator;
 use Piwik\Validators\Exception;
 
-/** Limits custom image requests to same-site image files without action or nonce query parameters. */
+/**
+ * Limits custom image requests to same-site image files without a query string. SiteOwnUrl also
+ * refuses variable references. The tag's own cache buster parameter is added when the tag fires.
+ */
 class CustomImageUrl extends BaseValidator
 {
     public function validate($value)
@@ -37,10 +40,9 @@ class CustomImageUrl extends BaseValidator
             throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
         }
 
-        $query = isset($parts['query']) ? $parts['query'] : '';
-        $names = array_map('strtolower', NoAuthenticationParameters::getParameterNames($query));
-
-        if (array_intersect($names, ['action', 'wc-ajax', 'rest_route', '_wpnonce', '_ajax_nonce', 'nonce'])) {
+        // A "?" before the fragment starts a query, even an empty one. The fragment is not sent
+        list($beforeFragment) = explode('#', $value, 2);
+        if (false !== strpos($beforeFragment, '?')) {
             throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
         }
     }

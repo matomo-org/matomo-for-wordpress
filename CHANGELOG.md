@@ -14,8 +14,8 @@
   Matomo URL to point to this plugin's Matomo application path, only allows the tracker endpoints
   that Matomo lists, refuses authentication-related parameters and variable references in the
   parameters appended to tracking requests, and no longer accepts the JavaScript Variable template.
-  Custom image tags are limited to same-site image files and refuse known action and nonce query
-  parameters. Define `MATOMO_TAG_MANAGER_RESTRICT_URLS` as false in wp-config.php, or use the
+  Custom image tags are limited to same-site image files without query parameters or variable
+  references. Define `MATOMO_TAG_MANAGER_RESTRICT_URLS` as false in wp-config.php, or use the
   `matomo_tag_manager_restrict_urls` filter, to turn off these additional checks; the same-site URL
   and tracker endpoint extension checks still apply then, and so does the custom image check. These
   checks validate values when saved; existing container values are not revalidated when a container

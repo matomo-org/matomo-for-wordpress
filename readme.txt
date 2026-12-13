@@ -162,7 +162,7 @@ The Tag Manager can be disabled by placing `define('MATOMO_ENABLE_TAG_MANAGER', 
 The Tag Manager does currently not work in WP Multisite mode.
 
 = Can I disable the Tag Manager URL security restrictions?
-By default, Matomo for WordPress applies additional security restrictions to Tag Manager templates for users without the `unfiltered_html` capability. These restrictions limit the Matomo URL, only allow the tracker endpoints that Matomo lists, prevent endpoint paths from traversing outside the Matomo URL, block variable interpolation in endpoints and tracking URL parameters, block authentication-related tracking URL parameters, and do not allow the JavaScript Variable template. Custom image tags are limited to same-site image files and refuse known action and nonce query parameters.
+By default, Matomo for WordPress applies additional security restrictions to Tag Manager templates for users without the `unfiltered_html` capability. These restrictions limit the Matomo URL, only allow the tracker endpoints that Matomo lists, prevent endpoint paths from traversing outside the Matomo URL, block variable interpolation in endpoints and tracking URL parameters, block authentication-related tracking URL parameters, and do not allow the JavaScript Variable template. Custom image tags are limited to same-site image files without query parameters or variable references.
 
 If you use a custom tracker deployment that is incompatible with these restrictions, you can disable this hardening by adding the following to your `wp-config.php`, or by returning false from the `matomo_tag_manager_restrict_urls` filter:
 

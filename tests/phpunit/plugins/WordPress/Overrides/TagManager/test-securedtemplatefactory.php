@@ -119,21 +119,14 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		$this->assertSame( $url, $parameter->getValue() );
 	}
 
-	public function test_customImageTag_should_keep_a_query_string_on_the_image_source() {
-		// unlike the two parameters that become a script origin, nothing is appended to this one,
-		// and a tracking pixel on this site legitimately takes parameters
-		$url = home_url( '/pixel.gif?campaign=spring' );
+	public function test_customImageTag_should_accept_an_image_with_a_fragment() {
+		// a fragment is not sent with the request
+		$url = home_url( '/pixel.gif#frame' );
 
 		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
 		$parameter->setValue( $url );
 
 		$this->assertSame( $url, $parameter->getValue() );
-	}
-
-	public function test_customImageTag_should_reject_a_query_that_triggers_an_action() {
-		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
-		$this->expectException( ValidatorException::class );
-		$parameter->setValue( home_url( '/pixel.gif?wc-ajax=checkout' ) );
 	}
 
 	public function test_customImageTag_should_reject_non_image_routes_on_this_site() {
@@ -142,26 +135,29 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		$parameter->setValue( home_url( '/wp-admin/admin-ajax.php?action=example' ) );
 	}
 
-	public function refused_image_query_provider() {
+	public function refused_image_url_provider() {
 		return [
-			'leading plus'          => [ '/pixel.gif?+action=example' ],
-			'leading encoded space' => [ '/pixel.gif?%20wc-ajax=example' ],
-			'dot in the name'       => [ '/pixel.gif?rest.route=/example' ],
-			'array name'            => [ '/pixel.gif?action[]=example' ],
-			'separator in a key'    => [ '/pixel.gif?action[;]=example' ],
-			'ajax nonce'            => [ '/pixel.gif?_ajax_nonce=123' ],
-			'script path info'      => [ '/wp-admin/admin-ajax.php/pixel.gif' ],
-			'many separators'       => [ '/pixel.gif?' . str_repeat( 'a;', 1001 ) . '&action=example' ],
+			'a query'                  => [ '/pixel.gif?campaign=spring' ],
+			'an empty query'           => [ '/pixel.gif?' ],
+			'a query before fragment'  => [ '/pixel.gif?campaign=spring#frame' ],
+			'a variable reference'     => [ '/{{ImagePath}}/pixel.gif' ],
+			'script path info'         => [ '/wp-admin/admin-ajax.php/pixel.gif' ],
 		];
 	}
 
 	/**
-	 * @dataProvider refused_image_query_provider
+	 * @dataProvider refused_image_url_provider
 	 */
-	public function test_customImageTag_should_refuse_action_parameters_as_php_reads_them( $path ) {
+	public function test_customImageTag_should_refuse_an_image_url_with_a_query_or_a_variable_reference( $path ) {
 		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
 		$this->expectException( ValidatorException::class );
 		$parameter->setValue( home_url( $path ) );
+	}
+
+	public function test_customImageTag_should_keep_the_cache_buster_enabled_by_default() {
+		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'cacheBusterEnabled' );
+
+		$this->assertTrue( $parameter->getValue() );
 	}
 
 	public function test_customImageTag_should_leave_the_other_parameters_alone() {

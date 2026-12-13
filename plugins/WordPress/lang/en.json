@@ -16,7 +16,7 @@
     "TagManagerLookupValueNotAllowed": "In a lookup table, each value to convert to has to be a single text or number. A list or a group of values cannot be used.",
     "TagManagerVariableUsedByRestrictedField": "This variable is used in a place that you are not allowed to change, so you cannot change or delete this variable, or add a variable with this name.",
     "TagManagerUrlNotAllowed": "This is not a valid URL for this site.",
-    "TagManagerImageUrlNotAllowed": "Only an image file on this site can be used here, without action or nonce parameters.",
+    "TagManagerImageUrlNotAllowed": "Only an image file on this site can be used here, without query parameters or variable references.",
     "TagManagerUrlSchemeNotAllowed": "Only http:// and https:// URLs, or a path on this site, are allowed here.",
     "TagManagerUrlHostNotAllowed": "%1$s is not this site's address. You are not allowed to load resources from another site, so only a URL on %2$s, or a path, can be used here.",
     "TagManagerPathTraversalNotAllowed": "This has to be a path below the Matomo URL above, so it cannot contain \"..\".",
