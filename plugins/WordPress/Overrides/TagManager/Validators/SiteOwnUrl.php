@@ -25,6 +25,19 @@ use Piwik\Validators\Exception;
  */
 class SiteOwnUrl extends BaseValidator
 {
+    /**
+     * @var string[]
+     */
+    private $additionalUrls;
+
+    /**
+     * @param string[] $additionalUrls URLs whose hosts are accepted as well as this site's hosts
+     */
+    public function __construct(array $additionalUrls = [])
+    {
+        $this->additionalUrls = $additionalUrls;
+    }
+
     public function validate($value)
     {
         if ($this->isValueBare($value)) {
@@ -94,7 +107,7 @@ class SiteOwnUrl extends BaseValidator
         $hosts = [];
 
         // note: home_url() and site_url() do not necessarily have to be the same
-        foreach ([home_url(), site_url()] as $site_url) {
+        foreach (array_merge([home_url(), site_url()], $this->additionalUrls) as $site_url) {
             $host = wp_parse_url($site_url, PHP_URL_HOST);
             if (!empty($host)) {
                 $hosts[] = $this->normaliseHost($host);

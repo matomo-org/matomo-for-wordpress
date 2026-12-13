@@ -12,7 +12,10 @@ use Piwik\Piwik;
 use Piwik\Validators\BaseValidator;
 use Piwik\Validators\Exception;
 
-/** Restricts a Tag Manager Matomo base URL to this installation's application path and origin. */
+/**
+ * Restricts a Tag Manager Matomo base URL to this installation's application path, on the origin
+ * of this site or of the plugin's own URL.
+ */
 class MatomoAppUrl extends BaseValidator
 {
     public function validate($value)
@@ -21,7 +24,7 @@ class MatomoAppUrl extends BaseValidator
             return;
         }
 
-        (new SiteOwnUrl())->validate($value);
+        (new SiteOwnUrl([$this->getMatomoAppUrl()]))->validate($value);
 
         if (!is_string($value) || !$this->hasAllowedOrigin($value)) {
             throw new Exception(Piwik::translate('WordPress_TagManagerMatomoUrlNotAllowed'));
@@ -54,31 +57,39 @@ class MatomoAppUrl extends BaseValidator
         $host = rtrim(strtolower($parts['host']), '.');
         $scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
 
-        foreach ([home_url(), site_url()] as $siteUrl) {
+        // the plugin's URL can be on another host (WP_PLUGIN_URL or WP_CONTENT_URL)
+        $allowedUrls = [home_url(), site_url(), $this->getMatomoAppUrl()];
+
+        foreach ($allowedUrls as $siteUrl) {
             $site = wp_parse_url($siteUrl);
-            if (empty($site['host']) || rtrim(strtolower($site['host']), '.') !== $host) {
+            if (empty($site['host']) || empty($site['scheme']) || rtrim(strtolower($site['host']), '.') !== $host) {
                 continue;
             }
 
-            if ('' !== $scheme && strtolower($site['scheme']) !== $scheme) {
+            $siteScheme = strtolower($site['scheme']);
+            $sitePort = isset($site['port']) ? (int) $site['port'] : $this->defaultPort($siteScheme);
+
+            if ('https' === $scheme && 'http' === $siteScheme) {
+                // An http site can serve its admin over https (FORCE_SSL_ADMIN), on the default https port
+                $siteScheme = 'https';
+                $sitePort = $this->defaultPort('https');
+            }
+
+            if ('' !== $scheme && $siteScheme !== $scheme) {
                 continue;
             }
 
             if (isset($parts['port'])) {
-                $sitePort = isset($site['port']) ? (int) $site['port'] : $this->defaultPort(strtolower($site['scheme']));
                 if ((int) $parts['port'] !== $sitePort) {
                     continue;
                 }
             } elseif ('' !== $scheme) {
-                $sitePort = isset($site['port']) ? (int) $site['port'] : $this->defaultPort(strtolower($site['scheme']));
                 if ($sitePort !== $this->defaultPort($scheme)) {
                     continue;
                 }
             } else {
                 // A protocol-relative URL without a port resolves to the scheme's default port;
                 // it does not inherit a nonstandard port from the current page.
-                $siteScheme = strtolower($site['scheme']);
-                $sitePort = isset($site['port']) ? (int) $site['port'] : $this->defaultPort($siteScheme);
                 if ($sitePort !== $this->defaultPort($siteScheme)) {
                     continue;
                 }
@@ -100,16 +111,23 @@ class MatomoAppUrl extends BaseValidator
     }
 
     /**
-     * @return string
+     * @return string the URL of this plugin's Matomo application, or '' when it is not known
      */
-    private function getMatomoAppPath()
+    private function getMatomoAppUrl()
     {
         if (!defined('MATOMO_ANALYTICS_FILE')) {
             return '';
         }
 
-        $url = plugins_url('app', MATOMO_ANALYTICS_FILE);
-        $path = wp_parse_url($url, PHP_URL_PATH);
+        return plugins_url('app', MATOMO_ANALYTICS_FILE);
+    }
+
+    /**
+     * @return string
+     */
+    private function getMatomoAppPath()
+    {
+        $path = wp_parse_url($this->getMatomoAppUrl(), PHP_URL_PATH);
 
         return is_string($path) && '' !== $path ? rtrim(rawurldecode($path), '/') . '/' : '';
     }

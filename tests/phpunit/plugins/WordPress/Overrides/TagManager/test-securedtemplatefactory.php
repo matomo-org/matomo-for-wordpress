@@ -224,6 +224,68 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		$this->find_parameter( $variable, 'matomoUrl' )->setValue( $url );
 	}
 
+	public function test_matomoConfigurationVariable_should_accept_the_matomo_url_on_the_host_of_the_plugins_url() {
+		$app_path         = $this->matomo_app_path();
+		$plugins_url_host = static function ( $url ) {
+			return 'https://static.example.net' . wp_make_link_relative( $url );
+		};
+		add_filter( 'plugins_url', $plugins_url_host );
+
+		try {
+			$url       = 'https://static.example.net' . $app_path;
+			$parameter = $this->find_parameter( $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() ), 'matomoUrl' );
+			$parameter->setValue( $url );
+
+			$this->assertSame( $url, $parameter->getValue() );
+		} finally {
+			remove_filter( 'plugins_url', $plugins_url_host );
+		}
+	}
+
+	public function test_matomoConfigurationVariable_should_refuse_the_matomo_path_on_a_host_that_is_not_the_site_or_the_plugins_url() {
+		$app_path         = $this->matomo_app_path();
+		$plugins_url_host = static function ( $url ) {
+			return 'https://static.example.net' . wp_make_link_relative( $url );
+		};
+		add_filter( 'plugins_url', $plugins_url_host );
+
+		try {
+			$variable = $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() );
+
+			$this->expectException( ValidatorException::class );
+
+			$this->find_parameter( $variable, 'matomoUrl' )->setValue( 'https://other.example.net' . $app_path );
+		} finally {
+			remove_filter( 'plugins_url', $plugins_url_host );
+		}
+	}
+
+	public function test_matomoConfigurationVariable_should_accept_the_matomo_url_over_https_on_an_http_site() {
+		$site = wp_parse_url( home_url() );
+		if ( 'http' !== $site['scheme'] ) {
+			$this->markTestSkipped( 'the test site does not use http' );
+		}
+
+		$url       = 'https://' . $site['host'] . $this->matomo_app_path();
+		$parameter = $this->find_parameter( $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() ), 'matomoUrl' );
+		$parameter->setValue( $url );
+
+		$this->assertSame( $url, $parameter->getValue() );
+	}
+
+	public function test_matomoConfigurationVariable_should_refuse_the_matomo_url_over_https_on_another_port_on_an_http_site() {
+		$site = wp_parse_url( home_url() );
+		if ( 'http' !== $site['scheme'] ) {
+			$this->markTestSkipped( 'the test site does not use http' );
+		}
+
+		$variable = $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() );
+
+		$this->expectException( ValidatorException::class );
+
+		$this->find_parameter( $variable, 'matomoUrl' )->setValue( 'https://' . $site['host'] . ':8443' . $this->matomo_app_path() );
+	}
+
 	public function test_matomoConfigurationVariable_should_accept_its_own_default_matomo_url() {
 		$parameter = $this->find_parameter( $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() ), 'matomoUrl' );
 		$parameter->setValue( $parameter->getDefaultValue() );
