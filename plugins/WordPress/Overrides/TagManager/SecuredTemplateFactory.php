@@ -17,6 +17,7 @@ use Piwik\Plugins\TagManager\Template\Variable\MatomoConfigurationVariable;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\MatomoAppUrl;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\CustomImageUrl;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoAuthenticationParameters;
+use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NotCustomEndpoint;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoPathTraversal;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoVariableInterpolation;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\SiteOwnUrl;
@@ -110,7 +111,7 @@ class SecuredTemplateFactory
         $restrictUrls = self::isUrlHardeningEnabled();
         // The URL hardening flag only disables the additional restrictions introduced here.
         // Keep the site-bound URL and endpoint extension checks that were already in place.
-        $endpointValidators = [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath($restrictUrls)];
+        $endpointValidators = [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath()];
 
         $validators = [
             MatomoConfigurationVariable::class => [
@@ -123,6 +124,9 @@ class SecuredTemplateFactory
         ];
 
         if ($restrictUrls) {
+            // Only the endpoints Matomo lists can be chosen, so the custom endpoint fields are not used
+            $validators[MatomoConfigurationVariable::class]['jsEndpoint'] = [new NotCustomEndpoint()];
+            $validators[MatomoConfigurationVariable::class]['trackingEndpoint'] = [new NotCustomEndpoint()];
             $validators[MatomoConfigurationVariable::class]['appendToTrackingUrl'] = [new NoVariableInterpolation(), new NoAuthenticationParameters()];
             $validators[JavaScriptVariable::class] = ['variableName' => [new UnfilteredHtmlRequired()]];
         }

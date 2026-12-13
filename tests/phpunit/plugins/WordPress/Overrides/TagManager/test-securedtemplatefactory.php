@@ -293,6 +293,66 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		];
 	}
 
+	public function endpoint_choice_provider() {
+		return [
+			[ 'jsEndpoint' ],
+			[ 'trackingEndpoint' ],
+		];
+	}
+
+	/**
+	 * @dataProvider endpoint_choice_provider
+	 */
+	public function test_matomoConfigurationVariable_should_refuse_the_custom_endpoint_choice( $name ) {
+		$variable = $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() );
+
+		$this->expectException( ValidatorException::class );
+
+		$this->find_parameter( $variable, $name )->setValue( 'custom' );
+	}
+
+	/**
+	 * @dataProvider endpoint_choice_provider
+	 */
+	public function test_matomoConfigurationVariable_should_refuse_an_endpoint_that_is_not_listed( $name ) {
+		// Matomo refuses a value that is not one of the select's options, which is what lets
+		// refusing "custom" stand in for checking the path itself
+		$variable = $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() );
+
+		$this->expectException( \Exception::class );
+
+		$this->find_parameter( $variable, $name )->setValue( 'custom.js' );
+	}
+
+	/**
+	 * @dataProvider endpoint_choice_provider
+	 */
+	public function test_matomoConfigurationVariable_should_accept_its_own_default_endpoint_choice( $name ) {
+		$parameter = $this->find_parameter( $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() ), $name );
+		$parameter->setValue( $parameter->getDefaultValue() );
+
+		$this->assertSame( $parameter->getDefaultValue(), $parameter->getValue() );
+	}
+
+	/**
+	 * @dataProvider endpoint_choice_provider
+	 */
+	public function test_matomoConfigurationVariable_should_accept_the_custom_endpoint_choice_when_url_hardening_is_disabled( $name ) {
+		$disable_restrictions = static function () {
+			return false;
+		};
+		add_filter( 'matomo_tag_manager_restrict_urls', $disable_restrictions );
+
+		try {
+			$parameter = $this->find_parameter( $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() ), $name );
+			$parameter->setValue( 'custom' );
+
+			$this->assertSame( 'custom', $parameter->getValue() );
+		} finally {
+			remove_filter( 'matomo_tag_manager_restrict_urls', $disable_restrictions );
+		}
+	}
+
 	public function test_javaScriptVariable_should_refuse_arbitrary_window_property_access() {
 		$variable = $this->template_factory->javaScriptVariable( new JavaScriptVariable() );
 
