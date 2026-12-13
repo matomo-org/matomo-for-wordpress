@@ -44,7 +44,8 @@ class SecuredTemplateFactory
     {
         $enabled = !defined('MATOMO_TAG_MANAGER_RESTRICT_URLS') || MATOMO_TAG_MANAGER_RESTRICT_URLS;
 
-        return (bool) apply_filters('matomo_tag_manager_restrict_urls', $enabled);
+        // only false disables the hardening, so a filter that returns nothing keeps it
+        return false !== apply_filters('matomo_tag_manager_restrict_urls', $enabled);
     }
 
     /**

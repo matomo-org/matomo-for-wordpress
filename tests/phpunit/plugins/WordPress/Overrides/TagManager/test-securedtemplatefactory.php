@@ -456,6 +456,23 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		}
 	}
 
+	public function test_matomoConfigurationVariable_should_keep_url_hardening_when_the_filter_returns_no_value() {
+		$no_value = static function () {
+			return null;
+		};
+		add_filter( 'matomo_tag_manager_restrict_urls', $no_value );
+
+		try {
+			$parameter = $this->find_parameter( $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() ), 'trackingEndpoint' );
+
+			$this->expectException( ValidatorException::class );
+
+			$parameter->setValue( 'custom' );
+		} finally {
+			remove_filter( 'matomo_tag_manager_restrict_urls', $no_value );
+		}
+	}
+
 	public function test_javaScriptVariable_should_refuse_arbitrary_window_property_access() {
 		$variable = $this->template_factory->javaScriptVariable( new JavaScriptVariable() );
 
