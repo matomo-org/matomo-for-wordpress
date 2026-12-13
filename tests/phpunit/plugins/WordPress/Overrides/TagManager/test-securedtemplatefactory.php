@@ -150,6 +150,7 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 			'array name'            => [ '/pixel.gif?action[]=example' ],
 			'ajax nonce'            => [ '/pixel.gif?_ajax_nonce=123' ],
 			'script path info'      => [ '/wp-admin/admin-ajax.php/pixel.gif' ],
+			'many separators'       => [ '/pixel.gif?' . str_repeat( 'a;', 1001 ) . '&action=example' ],
 		];
 	}
 
@@ -403,6 +404,7 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 			'variable interpolation'  => [ 'campaign={{Nonce}}' ],
 			'ajax nonce parameter'    => [ '_ajax_nonce=123' ],
 			'name cut at a nul byte'  => [ 'token_auth%00x=123' ],
+			'many separators'         => [ str_repeat( 'a;', 1001 ) . '&token_auth=123' ],
 		];
 	}
 

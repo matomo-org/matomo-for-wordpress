@@ -12,7 +12,7 @@ use Piwik\Piwik;
 use Piwik\Validators\BaseValidator;
 use Piwik\Validators\Exception;
 
-/** Limits custom image requests to same-site image files without query-triggered actions. */
+/** Limits custom image requests to same-site image files without action or nonce query parameters. */
 class CustomImageUrl extends BaseValidator
 {
     public function validate($value)
@@ -37,10 +37,8 @@ class CustomImageUrl extends BaseValidator
             throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
         }
 
-        // Read the parameter names as PHP does, so that each spelling PHP accepts is refused
-        $query = isset($parts['query']) ? str_replace(';', '&', $parts['query']) : '';
-        parse_str($query, $parameters);
-        $names = array_map('strtolower', array_map('strval', array_keys($parameters)));
+        $query = isset($parts['query']) ? $parts['query'] : '';
+        $names = array_map('strtolower', NoAuthenticationParameters::getParameterNames($query));
 
         if (array_intersect($names, ['action', 'wc-ajax', 'rest_route', '_wpnonce', '_ajax_nonce', 'nonce'])) {
             throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));

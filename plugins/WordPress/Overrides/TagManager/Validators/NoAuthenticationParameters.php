@@ -36,15 +36,34 @@ class NoAuthenticationParameters extends BaseValidator
             'session', 'sessionid',
         ];
 
-        // Read the parameter names as PHP does when it receives the tracking request
-        parse_str(str_replace(';', '&', (string) $value), $parameters);
-
-        foreach (array_keys($parameters) as $name) {
-            $normalised = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) $name));
+        foreach (self::getParameterNames((string) $value) as $name) {
+            $normalised = strtolower(preg_replace('/[^a-z0-9]/i', '', $name));
 
             if (in_array($normalised, $sensitiveNames, true)) {
                 throw new Exception(Piwik::translate('WordPress_TagManagerAuthenticationParameterNotAllowed'));
             }
         }
+    }
+
+    /**
+     * Returns the parameter names PHP reads from a query string. Each pair is parsed on its own,
+     * so the max_input_vars limit of parse_str() cannot hide a name.
+     *
+     * @param string $query
+     * @return string[]
+     */
+    public static function getParameterNames($query)
+    {
+        $names = [];
+
+        foreach (preg_split('/[&;]/', $query) as $pair) {
+            parse_str($pair, $parameters);
+
+            foreach (array_keys($parameters) as $name) {
+                $names[] = (string) $name;
+            }
+        }
+
+        return $names;
     }
 }
