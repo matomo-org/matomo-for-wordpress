@@ -49,18 +49,29 @@ class NoAuthenticationParameters extends BaseValidator
      * Returns the parameter names PHP reads from a query string. Each pair is parsed on its own,
      * so the max_input_vars limit of parse_str() cannot hide a name.
      *
+     * PHP splits a request body at "&" and a query string at the characters of
+     * arg_separator.input, often "&" or "&;". The names are read for each of these, so that a
+     * separator inside an array key such as "name[;]" cannot hide the name PHP reads.
+     *
      * @param string $query
      * @return string[]
      */
     public static function getParameterNames($query)
     {
         $names = [];
+        $separatorSets = array_unique(['&', '&;', (string) ini_get('arg_separator.input')]);
 
-        foreach (preg_split('/[&;]/', $query) as $pair) {
-            parse_str($pair, $parameters);
+        foreach ($separatorSets as $separators) {
+            if ('' === $separators) {
+                continue;
+            }
 
-            foreach (array_keys($parameters) as $name) {
-                $names[] = (string) $name;
+            foreach (preg_split('/[' . preg_quote($separators, '/') . ']/', $query) as $pair) {
+                parse_str($pair, $parameters);
+
+                foreach (array_keys($parameters) as $name) {
+                    $names[] = (string) $name;
+                }
             }
         }
 
