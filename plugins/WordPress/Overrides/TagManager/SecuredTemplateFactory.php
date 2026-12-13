@@ -278,7 +278,7 @@ class SecuredTemplateFactory
     }
 
     /**
-     * Replaces a default URL that MatomoAppUrl would refuse with this installation's Matomo app.
+     * Replaces a default URL that the matomoUrl field would refuse with this installation's Matomo app.
      *
      * @return \Closure
      */
@@ -286,7 +286,7 @@ class SecuredTemplateFactory
     {
         return function ($default) {
             foreach (self::siteOwnUrlCandidates($default) as $candidate) {
-                if (self::isSiteMatomoAppUrl($candidate)) {
+                if (self::isAllowedMatomoUrl($candidate)) {
                     return $candidate;
                 }
             }
@@ -318,16 +318,18 @@ class SecuredTemplateFactory
 
     /**
      * @param mixed $value
-     * @return bool whether MatomoAppUrl accepts the value as this installation's Matomo URL
+     * @return bool whether the matomoUrl field's validators accept the value
      */
-    private static function isSiteMatomoAppUrl($value)
+    private static function isAllowedMatomoUrl($value)
     {
         if (!is_string($value) || '' === $value) {
             return false;
         }
 
         try {
-            (new MatomoAppUrl())->validate($value);
+            foreach (self::variableFieldValidators()[MatomoConfigurationVariable::class]['matomoUrl'] as $validator) {
+                $validator->validate($value);
+            }
         } catch (ValidatorException $e) {
             return false;
         }

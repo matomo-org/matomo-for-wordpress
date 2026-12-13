@@ -272,6 +272,29 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		);
 	}
 
+	public function test_matomoConfigurationVariable_should_leave_a_same_site_matomo_url_default_as_matomo_proposed_it_when_url_hardening_is_disabled() {
+		$disable_restrictions = static function () {
+			return false;
+		};
+		add_filter( 'matomo_tag_manager_restrict_urls', $disable_restrictions );
+
+		try {
+			$this->set_matomo_url_option( home_url( '/analytics/' ) );
+
+			$matomo_default = $this->find_parameter( new MatomoConfigurationVariable(), 'matomoUrl' )->getDefaultValue();
+			$parameter      = $this->find_parameter( $this->template_factory->matomoConfigurationVariable( new MatomoConfigurationVariable() ), 'matomoUrl' );
+
+			$this->assertNotEmpty( $matomo_default, 'Matomo must propose something to leave alone' );
+			$this->assertSame( $matomo_default, $parameter->getDefaultValue() );
+
+			$parameter->setValue( $parameter->getDefaultValue() );
+
+			$this->assertSame( $matomo_default, $parameter->getValue() );
+		} finally {
+			remove_filter( 'matomo_tag_manager_restrict_urls', $disable_restrictions );
+		}
+	}
+
 	public function unsalvageable_matomo_url_provider() {
 		return [
 			// wp_make_link_relative() answers '' for this one, and an empty default fails NotEmpty()
