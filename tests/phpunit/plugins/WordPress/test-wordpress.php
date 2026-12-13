@@ -30,6 +30,7 @@ use Piwik\Plugins\TagManager\Template\Trigger\PageViewTrigger;
 use Piwik\Plugins\TagManager\Template\Variable\ConstantVariable;
 use Piwik\Plugins\TagManager\Template\Variable\CustomJsFunctionVariable;
 use Piwik\Plugins\TagManager\Template\Variable\CustomRequestProcessingVariable;
+use Piwik\Plugins\TagManager\Template\Variable\JavaScriptVariable;
 use Piwik\Plugins\TagManager\Template\Variable\MatomoConfigurationVariable;
 use Piwik\Plugins\TagManager\Template\Variable\VariablesProvider;
 use Piwik\Validators\Exception as ValidatorException;
@@ -568,6 +569,63 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 				);
 
 				$this->assertSame( 'foo', $this->get_a_variable( $id_site, $container, $id_variable )['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	public function restricted_variable_fields_provider() {
+		return [
+			'parameters appended to the tracking URL' => [ MatomoConfigurationVariable::class, [ 'appendToTrackingUrl' => 'campaign={{Foo}}' ] ],
+			'name of a JavaScript variable'           => [ JavaScriptVariable::class, [ 'variableName' => 'dataLayer.{{Foo}}' ] ],
+		];
+	}
+
+	/**
+	 * @dataProvider restricted_variable_fields_provider
+	 */
+	public function test_updateContainerVariable_should_refuse_to_change_a_variable_a_restricted_variable_field_refers_to( $template, $parameters ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $template, $parameters ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_variable( $id_site, $container, 'a variable somebody else added', ( new $template() )->getId(), $parameters );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Foo', 'bar' );
+					}
+				);
+
+				$this->assertSame( 'foo', $this->get_a_variable( $id_site, $container, $id_variable )['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	/**
+	 * @dataProvider restricted_variable_fields_provider
+	 */
+	public function test_deleteContainerVariable_should_refuse_to_delete_a_variable_a_restricted_variable_field_refers_to( $template, $parameters ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $template, $parameters ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'Foo', 'foo' );
+				$this->store_a_variable( $id_site, $container, 'a variable somebody else added', ( new $template() )->getId(), $parameters );
+
+				$this->assert_refused_because_a_constrained_field_uses_the_variable(
+					function () use ( $id_site, $container, $id_variable ) {
+						$this->delete_a_variable( $id_site, $container, $id_variable );
+					}
+				);
+
+				$this->assertContains( 'Foo', $this->get_container_variable_names( $id_site, $container ) );
 			}
 		);
 	}
@@ -1392,6 +1450,28 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 			( new CustomJsFunctionVariable() )->getId(),
 			$variable_name,
 			[ 'jsFunction' => $js_function ],
+			'',
+			[],
+			Date::now()->getDatetime()
+		);
+	}
+
+	/**
+	 * @param int    $id_site
+	 * @param array  $container  what create_a_container() returned
+	 * @param string $variable_name
+	 * @param string $type
+	 * @param array  $parameters
+	 * @return int the variable ID
+	 * @see store_a_custom_html_tag() for why this goes in through the DAO
+	 */
+	private function store_a_variable( $id_site, $container, $variable_name, $type, $parameters ) {
+		return StaticContainer::get( VariablesDao::class )->createVariable(
+			$id_site,
+			$container['id_version'],
+			$type,
+			$variable_name,
+			$parameters,
 			'',
 			[],
 			Date::now()->getDatetime()
