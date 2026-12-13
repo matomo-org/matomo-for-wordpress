@@ -32,7 +32,7 @@ class CustomImageUrl extends BaseValidator
         $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
         $allowedExtensions = ['avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'webp'];
 
-        // Query selectors can turn a same-site image request into an action such as wc-ajax.
+        // Only plain image requests are allowed, without action or nonce query parameters
         $query = isset($parts['query']) ? strtolower(rawurldecode($parts['query'])) : '';
         if (!in_array($extension, $allowedExtensions, true)
             || preg_match('/(?:^|[&;])(?:action|wc-ajax|rest_route|_wpnonce|nonce)=/', $query)

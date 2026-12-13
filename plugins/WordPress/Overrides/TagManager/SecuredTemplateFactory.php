@@ -14,12 +14,12 @@ use Piwik\Plugins\TagManager\Template\Variable\CustomJsFunctionVariable;
 use Piwik\Plugins\TagManager\Template\Variable\CustomRequestProcessingVariable;
 use Piwik\Plugins\TagManager\Template\Variable\JavaScriptVariable;
 use Piwik\Plugins\TagManager\Template\Variable\MatomoConfigurationVariable;
-use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\MatomoAppUrl;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\CustomImageUrl;
+use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\MatomoAppUrl;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoAuthenticationParameters;
-use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NotCustomEndpoint;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoPathTraversal;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoVariableInterpolation;
+use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NotCustomEndpoint;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\SiteOwnUrl;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\TrackerEndpointPath;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\UnfilteredHtmlRequired;
@@ -109,8 +109,7 @@ class SecuredTemplateFactory
     private static function variableFieldValidators()
     {
         $restrictUrls = self::isUrlHardeningEnabled();
-        // The URL hardening flag only disables the additional restrictions introduced here.
-        // Keep the site-bound URL and endpoint extension checks that were already in place.
+        // The opt-out keeps the same-site URL and tracker endpoint extension checks
         $endpointValidators = [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath()];
 
         $validators = [
@@ -152,7 +151,7 @@ class SecuredTemplateFactory
     }
 
     /**
-     * A custom image, with its source constrained to this site. Used to prevent
+     * A custom image, with its source constrained to image files on this site. Used to prevent
      * exfiltration to another domain.
      *
      * @param CustomImageTag $wrapped the instance this one stands in for
@@ -195,8 +194,7 @@ class SecuredTemplateFactory
     }
 
     /**
-     * Prevent arbitrary reads from the visitor's global JavaScript namespace. In WordPress this
-     * includes REST nonces and other credentials used by same-origin authenticated requests.
+     * Prevent reads of arbitrary properties of the visitor's global JavaScript namespace.
      *
      * @param JavaScriptVariable $wrapped
      * @return JavaScriptVariable
@@ -319,7 +317,7 @@ class SecuredTemplateFactory
 
     /**
      * @param mixed $value
-     * @return bool whether SiteOwnUrl accepts the value as a URL of this site
+     * @return bool whether MatomoAppUrl accepts the value as this installation's Matomo URL
      */
     private static function isSiteMatomoAppUrl($value)
     {

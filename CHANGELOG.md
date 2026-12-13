@@ -10,6 +10,17 @@
 * Bug fix: database transactions started through Matomo's database layer now take effect on
   WordPress's own database connection.
 * Security: Tag Manager improvements.
+* Security: for users without the unfiltered_html capability, the Tag Manager now requires the
+  Matomo URL to point to this plugin's Matomo application path, only allows the tracker endpoints
+  that Matomo lists, refuses authentication-related parameters and variable references in the
+  parameters appended to tracking requests, and no longer accepts the JavaScript Variable template.
+  Custom image tags are limited to same-site image files and refuse known action and nonce query
+  parameters. Define `MATOMO_TAG_MANAGER_RESTRICT_URLS` as false in wp-config.php, or use the
+  `matomo_tag_manager_restrict_urls` filter, to turn off these additional checks; the same-site URL
+  and tracker endpoint extension checks still apply then, and so does the custom image check. These
+  checks validate values when saved; existing container values are not revalidated when a container
+  version is created or published, so administrators should audit existing containers before
+  publishing them.
 
 = 5.13.1 =
 * Bug fix: when the plugin is network activated, a blog's administrator now holds Matomo super
@@ -63,12 +74,6 @@
   Facebook Pixel, Google Ads Conversion, Google Analytics 4, Google Analytics (Universal),
   Google Tag, Honeybadger, Hotjar, LinkedIn Insight, LiveZilla, OneTrust, Pingdom RUM, Raygun,
   Sentry, Shareaholic, Tawk.to, Visual Website Optimizer and Zendesk Chat.
-* Security: Tag Manager URL hardening now requires the Matomo URL to point to this plugin's Matomo
-  application path and keeps the existing same-site URL and tracker endpoint extension checks when
-  its opt-out is used. Custom image tags are limited to same-site image files
-  and cannot use action-triggering query parameters. These checks validate values when saved;
-  existing container values are not revalidated during publish, copy, or import, so administrators
-  should audit existing containers before publishing them.
 * Security: a paused tag that a user without the unfiltered_html capability would not be allowed to
   add can no longer be turned back on by them either. A paused tag is left out of the generated
   container, so resuming one puts a script on the site that was not being served before. This covers

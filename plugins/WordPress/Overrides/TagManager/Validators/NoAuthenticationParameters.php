@@ -17,12 +17,16 @@ class NoAuthenticationParameters extends BaseValidator
 {
     public function validate($value)
     {
-        if ($this->isValueBare($value) || '' === trim((string) $value)) {
+        if ($this->isValueBare($value)) {
             return;
         }
 
         if (!is_scalar($value)) {
             throw new Exception(Piwik::translate('WordPress_TagManagerAuthenticationParameterNotAllowed'));
+        }
+
+        if ('' === trim((string) $value)) {
+            return;
         }
 
         $sensitiveNames = [
