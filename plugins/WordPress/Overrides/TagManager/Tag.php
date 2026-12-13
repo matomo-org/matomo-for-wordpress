@@ -82,8 +82,9 @@ class Tag extends UpstreamTag
      * Asks of a stored tag the same question updateContainerTag() asks of one being written: is
      * this a tag the current user could have put there themselves? Only its type is checked against
      * the blocked list, since those are refused outright, but a narrowed template is
-     * decided on what it actually holds. For example, a Custom Image tag pointing at this site is one the user
-     * is allowed to write, so there is no reason to block them from turning it back on.
+     * decided on what it actually holds. For example, a Custom Image tag pointing at an image file
+     * on this site is one the user is allowed to write, so there is no reason to block them from
+     * turning it back on.
      *
      * @param array $tag a stored tag, as getContainerTag() returns it
      * @throws ValidatorException if the current user could not have added this tag themselves

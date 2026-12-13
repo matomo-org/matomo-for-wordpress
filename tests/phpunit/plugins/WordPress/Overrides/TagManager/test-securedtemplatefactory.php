@@ -142,6 +142,26 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		$parameter->setValue( home_url( '/wp-admin/admin-ajax.php?action=example' ) );
 	}
 
+	public function refused_image_query_provider() {
+		return [
+			'leading plus'          => [ '/pixel.gif?+action=example' ],
+			'leading encoded space' => [ '/pixel.gif?%20wc-ajax=example' ],
+			'dot in the name'       => [ '/pixel.gif?rest.route=/example' ],
+			'array name'            => [ '/pixel.gif?action[]=example' ],
+			'ajax nonce'            => [ '/pixel.gif?_ajax_nonce=123' ],
+			'script path info'      => [ '/wp-admin/admin-ajax.php/pixel.gif' ],
+		];
+	}
+
+	/**
+	 * @dataProvider refused_image_query_provider
+	 */
+	public function test_customImageTag_should_refuse_action_parameters_as_php_reads_them( $path ) {
+		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
+		$this->expectException( ValidatorException::class );
+		$parameter->setValue( home_url( $path ) );
+	}
+
 	public function test_customImageTag_should_leave_the_other_parameters_alone() {
 		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'cacheBusterEnabled' );
 		$parameter->setValue( false );
@@ -381,6 +401,8 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 			'encoded nonce parameter' => [ '%5Fwpnonce=123' ],
 			'authorization parameter' => [ 'Authorization=Bearer%20token' ],
 			'variable interpolation'  => [ 'campaign={{Nonce}}' ],
+			'ajax nonce parameter'    => [ '_ajax_nonce=123' ],
+			'name cut at a nul byte'  => [ 'token_auth%00x=123' ],
 		];
 	}
 

@@ -31,14 +31,16 @@ class NoAuthenticationParameters extends BaseValidator
 
         $sensitiveNames = [
             'auth', 'authentication', 'authtoken', 'authorization', 'token', 'tokenauth',
-            'accesstoken', 'refreshtoken', 'oauthtoken', 'nonce', 'wpnonce',
+            'accesstoken', 'refreshtoken', 'oauthtoken', 'nonce', 'wpnonce', 'ajaxnonce',
             'password', 'passwd', 'secret', 'credential', 'credentials', 'apikey',
             'session', 'sessionid',
         ];
 
-        foreach (preg_split('/[&;]/', (string) $value) as $part) {
-            $name = rawurldecode(explode('=', $part, 2)[0]);
-            $normalised = strtolower(preg_replace('/[^a-z0-9]/i', '', $name));
+        // Read the parameter names as PHP does when it receives the tracking request
+        parse_str(str_replace(';', '&', (string) $value), $parameters);
+
+        foreach (array_keys($parameters) as $name) {
+            $normalised = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) $name));
 
             if (in_array($normalised, $sensitiveNames, true)) {
                 throw new Exception(Piwik::translate('WordPress_TagManagerAuthenticationParameterNotAllowed'));

@@ -194,7 +194,8 @@ class SecuredTemplateFactory
     }
 
     /**
-     * Prevent reads of arbitrary properties of the visitor's global JavaScript namespace.
+     * Prevent use of the JavaScript Variable template, which reads any property of the visitor's
+     * global JavaScript namespace.
      *
      * @param JavaScriptVariable $wrapped
      * @return JavaScriptVariable

@@ -32,12 +32,18 @@ class CustomImageUrl extends BaseValidator
         $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
         $allowedExtensions = ['avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'webp'];
 
-        // Only plain image requests are allowed, without action or nonce query parameters
-        $query = isset($parts['query']) ? strtolower(rawurldecode($parts['query'])) : '';
-        if (!in_array($extension, $allowedExtensions, true)
-            || preg_match('/(?:^|[&;])(?:action|wc-ajax|rest_route|_wpnonce|nonce)=/', $query)
-        ) {
-            throw new Exception(Piwik::translate('WordPress_TagManagerUrlNotAllowed'));
+        // A ".php" directory segment means a script with extra path info, not an image file
+        if (!in_array($extension, $allowedExtensions, true) || preg_match('/\.php[^\/]*\//i', $path)) {
+            throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
+        }
+
+        // Read the parameter names as PHP does, so that each spelling PHP accepts is refused
+        $query = isset($parts['query']) ? str_replace(';', '&', $parts['query']) : '';
+        parse_str($query, $parameters);
+        $names = array_map('strtolower', array_map('strval', array_keys($parameters)));
+
+        if (array_intersect($names, ['action', 'wc-ajax', 'rest_route', '_wpnonce', '_ajax_nonce', 'nonce'])) {
+            throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
         }
     }
 }
