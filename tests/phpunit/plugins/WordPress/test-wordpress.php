@@ -1263,6 +1263,31 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 		);
 	}
 
+	public function test_resumeContainerTag_should_refuse_turning_a_custom_image_tag_pointing_at_a_page_of_this_site_back_on() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container = $this->create_a_container( $id_site );
+				$tag_name  = 'a tracking pixel pointing at a page';
+				$id_tag    = $this->store_a_custom_image_tag( $id_site, $container, $tag_name, home_url( '/sample-page/' ) );
+
+				$this->pause_a_tag( $id_site, $container, $id_tag );
+
+				try {
+					$this->resume_a_tag( $id_site, $container, $id_tag );
+					$this->fail( 'turning a tag that requests something other than an image back on has to be refused' );
+				} catch ( ValidatorException $e ) {
+					$this->assertStringContainsString( 'turn it back on', $e->getMessage() );
+				}
+
+				$this->assertSame( 'paused', $this->find_container_tag( $id_site, $container, $tag_name )['status'] );
+			}
+		);
+	}
+
 	public function test_resumeContainerTag_should_turn_a_custom_image_tag_pointing_at_this_site_back_on() {
 		$this->require_tag_manager();
 
