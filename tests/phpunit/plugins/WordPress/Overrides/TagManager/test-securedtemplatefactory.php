@@ -153,10 +153,10 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 
 	public function refused_image_url_provider() {
 		return [
-			'a query'                  => [ '/pixel.gif?campaign=spring' ],
-			'an empty query'           => [ '/pixel.gif?' ],
-			'a query before fragment'  => [ '/pixel.gif?campaign=spring#frame' ],
-			'a variable reference'     => [ '/{{ImagePath}}/pixel.gif' ],
+			'a query'                 => [ '/pixel.gif?campaign=spring' ],
+			'an empty query'          => [ '/pixel.gif?' ],
+			'a query before fragment' => [ '/pixel.gif?campaign=spring#frame' ],
+			'a variable reference'    => [ '/{{ImagePath}}/pixel.gif' ],
 		];
 	}
 
