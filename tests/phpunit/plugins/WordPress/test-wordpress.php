@@ -204,6 +204,7 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 			[ MatomoConfigurationVariable::class ],
 			[ CustomJsFunctionVariable::class ],
 			[ CustomRequestProcessingVariable::class ],
+			[ JavaScriptVariable::class ],
 		];
 	}
 
