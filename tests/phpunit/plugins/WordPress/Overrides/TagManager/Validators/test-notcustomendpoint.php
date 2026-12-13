@@ -12,7 +12,7 @@ use Piwik\Validators\Exception as ValidatorException;
 
 /**
  * @package matomo
- * phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+ * phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- PHPUnit test classes are not prefixed
  */
 class NotCustomEndpointTest extends MatomoAnalytics_SharedFixture_TestCase {
 
