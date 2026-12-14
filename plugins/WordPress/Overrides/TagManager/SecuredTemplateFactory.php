@@ -40,7 +40,7 @@ class SecuredTemplateFactory
      *
      * @return bool
      */
-    private static function isUrlHardeningEnabled()
+    private static function isUrlHardeningEnabled(): bool
     {
         $enabled = !defined('MATOMO_TAG_MANAGER_RESTRICT_URLS') || MATOMO_TAG_MANAGER_RESTRICT_URLS;
 

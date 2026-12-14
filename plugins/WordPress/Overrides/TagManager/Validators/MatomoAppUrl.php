@@ -44,7 +44,7 @@ class MatomoAppUrl extends BaseValidator
      * @param string $value
      * @return bool
      */
-    private function hasAllowedOrigin($value)
+    private function hasAllowedOrigin(string $value): bool
     {
         $parts = wp_parse_url($value);
 
@@ -105,7 +105,7 @@ class MatomoAppUrl extends BaseValidator
      * @param string $scheme
      * @return int
      */
-    private function defaultPort($scheme)
+    private function defaultPort(string $scheme): int
     {
         return 'https' === $scheme ? 443 : 80;
     }
@@ -113,19 +113,20 @@ class MatomoAppUrl extends BaseValidator
     /**
      * @return string the URL of this plugin's Matomo application, or '' when it is not known
      */
-    private function getMatomoAppUrl()
+    private function getMatomoAppUrl(): string
     {
         if (!defined('MATOMO_ANALYTICS_FILE')) {
             return '';
         }
 
-        return plugins_url('app', MATOMO_ANALYTICS_FILE);
+        // the plugins_url filter can return a value of another type
+        return (string) plugins_url('app', MATOMO_ANALYTICS_FILE);
     }
 
     /**
      * @return string
      */
-    private function getMatomoAppPath()
+    private function getMatomoAppPath(): string
     {
         $path = wp_parse_url($this->getMatomoAppUrl(), PHP_URL_PATH);
 
