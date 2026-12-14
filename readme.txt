@@ -162,15 +162,13 @@ The Tag Manager can be disabled by placing `define('MATOMO_ENABLE_TAG_MANAGER', 
 The Tag Manager does currently not work in WP Multisite mode.
 
 = Can I disable the Tag Manager URL security restrictions?
-By default, Matomo for WordPress applies additional security restrictions to Tag Manager templates for users without the `unfiltered_html` capability. These restrictions limit the Matomo URL, only allow the tracker endpoints that Matomo lists, prevent endpoint paths from traversing outside the Matomo URL, block variable interpolation in endpoints and tracking URL parameters, block authentication-related tracking URL parameters, and do not allow the JavaScript Variable template. Custom image tags are limited to same-site image files without query parameters or variable references.
-
-If you use a custom tracker deployment that is incompatible with these restrictions, you can disable this hardening by adding the following to your `wp-config.php`, or by returning false from the `matomo_tag_manager_restrict_urls` filter:
+By default, the Tag Manager limits what users without the `unfiltered_html` capability can enter in some templates. If these limits block a custom tracker setup, add this to your `wp-config.php`:
 
 `define('MATOMO_TAG_MANAGER_RESTRICT_URLS', false);`
 
-This disables the additional URL hardening, including the restriction to the listed tracker endpoints, the authentication-related and variable interpolation checks on tracking URL parameters, and the restriction on the JavaScript Variable template. The earlier checks still apply: Matomo URLs must stay on this site, and custom tracker endpoints must not interpolate variables or traverse paths and must use a `.js` or `.php` extension (or name a directory). With hardening enabled, the Matomo URL must also point to this plugin's Matomo application path. Custom image URLs must still point to same-site image files. Other Tag Manager restrictions, such as restrictions on custom HTML and JavaScript functions for users without `unfiltered_html`, continue to apply. Disabling the additional hardening weakens these protections for users without `unfiltered_html`, so only do this if you understand the security implications. The default is enabled when the constant is not defined.
+You can also return false from the `matomo_tag_manager_restrict_urls` filter. Only do this if you trust every user who can edit Tag Manager containers.
 
-These checks validate values when they are saved, copied or imported, and when a paused Custom Image tag is turned back on. A variable that one of the restricted fields references cannot be added, changed or deleted by these users. The checks do not retroactively validate existing container values when a container version is created or published. Administrators should audit existing containers before publishing them.
+The limits apply when a value is saved. Values already stored are not checked again, so review older container versions before you publish or roll back to them.
 
 = How do you support WP Multisite?
 [Click here to learn more](https://matomo.org/faq/wordpress/does-it-support-wp-multisite/)
