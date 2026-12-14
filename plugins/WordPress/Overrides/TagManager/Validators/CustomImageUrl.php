@@ -35,8 +35,12 @@ class CustomImageUrl extends BaseValidator
         $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
         $allowedExtensions = ['avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'webp'];
 
-        // A ".php" directory segment means a script with extra path info, not an image file
-        if (!in_array($extension, $allowedExtensions, true) || preg_match('/\.php[^\/]*\//i', $path)) {
+        // A ".php" in a directory segment means a script with extra path info, not an image file.
+        // The directories are the part before the last "/", searched in one pass
+        $lastSlash = strrpos($path, '/');
+        $directories = false === $lastSlash ? '' : substr($path, 0, $lastSlash);
+
+        if (!in_array($extension, $allowedExtensions, true) || false !== stripos($directories, '.php')) {
             throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
         }
 
