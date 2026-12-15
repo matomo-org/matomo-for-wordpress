@@ -19,6 +19,8 @@ use Piwik\Validators\Exception;
  */
 class CustomImageUrl extends BaseValidator
 {
+    use SiteOrigin;
+
     public function validate($value)
     {
         if ($this->isValueBare($value)) {
@@ -32,7 +34,14 @@ class CustomImageUrl extends BaseValidator
         }
 
         $parts = wp_parse_url($value);
-        $path = isset($parts['path']) ? rawurldecode($parts['path']) : '';
+
+        // A URL with a host must also use this site's scheme and port. A relative URL uses the
+        // page's origin
+        if (!empty($parts['host']) && !$this->hasAllowedOrigin($value, [home_url(), site_url()])) {
+            throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
+        }
+
+        $path =isset($parts['path']) ? rawurldecode($parts['path']) : '';
         $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
         $allowedExtensions = ['avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'webp'];
 

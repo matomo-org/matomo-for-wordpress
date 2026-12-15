@@ -166,6 +166,49 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		$parameter->setValue( home_url( $path ) );
 	}
 
+	public function test_customImageTag_should_refuse_an_image_on_another_port_of_this_site() {
+		$site      = wp_parse_url( home_url() );
+		$port      = isset( $site['port'] ) ? (int) $site['port'] + 1 : ( 'https' === $site['scheme'] ? 444 : 81 );
+		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
+
+		$this->expectException( ValidatorException::class );
+
+		$parameter->setValue( $site['scheme'] . '://' . $site['host'] . ':' . $port . '/pixel.gif' );
+	}
+
+	public function test_customImageTag_should_accept_an_image_over_https_on_an_http_site() {
+		$site = wp_parse_url( home_url() );
+		if ( 'http' !== $site['scheme'] ) {
+			$this->markTestSkipped( 'the test site does not use http' );
+		}
+
+		$url       = 'https://' . $site['host'] . '/pixel.gif';
+		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
+		$parameter->setValue( $url );
+
+		$this->assertSame( $url, $parameter->getValue() );
+	}
+
+	public function test_customImageTag_should_refuse_an_image_over_https_on_another_port_on_an_http_site() {
+		$site = wp_parse_url( home_url() );
+		if ( 'http' !== $site['scheme'] ) {
+			$this->markTestSkipped( 'the test site does not use http' );
+		}
+
+		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
+
+		$this->expectException( ValidatorException::class );
+
+		$parameter->setValue( 'https://' . $site['host'] . ':8443/pixel.gif' );
+	}
+
+	public function test_customImageTag_should_accept_a_page_relative_image() {
+		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
+		$parameter->setValue( 'images/pixel.gif' );
+
+		$this->assertSame( 'images/pixel.gif', $parameter->getValue() );
+	}
+
 	public function refused_image_url_provider() {
 		return [
 			'a query'                 => [ '/pixel.gif?campaign=spring' ],
