@@ -97,52 +97,58 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 	}
 
 	public function test_onSendHttpRequestBy_leaves_requests_requiring_safe_egress_unhandled() {
-		$params = [
-			'headers'          => [],
-			'httpMethod'       => 'GET',
-			'timeout'          => 1,
-			'body'             => '',
-			'userAgent'        => null,
-			'destinationPath'  => null,
-			'validateEgressIp' => true,
-		];
+		$result = $this->invoke_onSendHttpRequestBy( 'https://example.com/data', [ 'validateEgressIp' => true ] );
 
-		$response = null;
-		$status   = null;
-		$headers  = null;
-
-		$this->plugin->onSendHttpRequestBy( 'https://example.com/data', $params, $response, $status, $headers );
-
-		$this->assertNull( $response );
-		$this->assertNull( $status );
-		$this->assertNull( $headers );
+		$this->assertNull( $result['response'] );
+		$this->assertNull( $result['status'] );
+		$this->assertNull( $result['headers'] );
+		$this->assertNull( $result['exception'] );
 	}
 
 	public function test_onSendHttpRequestBy_leaves_archiving_request_requiring_safe_egress_unhandled() {
-		$response = null;
-		$status   = null;
-		$headers  = null;
-		$params   = [
-			'headers'          => [],
-			'httpMethod'       => 'GET',
-			'timeout'          => 1,
-			'body'             => '',
-			'userAgent'        => null,
-			'destinationPath'  => null,
-			'validateEgressIp' => true,
-		];
-		$url      = 'http://localhost/?module=API&trigger=archivephp&method=CoreAdminHome.archiveReports'
+		$url = 'http://localhost/?module=API&trigger=archivephp&method=CoreAdminHome.archiveReports'
 			. '&idSite=1&period=day&date=today';
 
-		$this->plugin->onSendHttpRequestBy( $url, $params, $response, $status, $headers );
+		$result = $this->invoke_onSendHttpRequestBy( $url, [ 'validateEgressIp' => true ] );
 
-		$this->assertNull( $response );
-		$this->assertNull( $status );
-		$this->assertNull( $headers );
+		$this->assertNull( $result['response'] );
+		$this->assertNull( $result['status'] );
+		$this->assertNull( $result['headers'] );
+		$this->assertNull( $result['exception'] );
+	}
+
+	public function test_onSendHttpRequestBy_refuses_github_raw_request_requiring_safe_egress() {
+		$result = $this->invoke_onSendHttpRequestBy( 'https://raw.githubusercontent.com/example/data.txt', [ 'validateEgressIp' => true ] );
+
+		$this->assertSame( 403, $result['status'] );
+		$this->assertSame( '', $result['response'] );
+		$this->assertNull( $result['exception'] );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_onSendHttpRequestBy_refuses_request_requiring_safe_egress_when_wordpress_blocks_host() {
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
+		define( 'WP_HTTP_BLOCK_EXTERNAL', true );
+
+		$result = $this->invoke_onSendHttpRequestBy( 'https://example.com/data', [ 'validateEgressIp' => true ] );
+
+		$this->assertSame( 403, $result['status'] );
+		$this->assertSame( '', $result['response'] );
+		$this->assertNull( $result['exception'] );
 	}
 
 	public function test_onSendHttpRequestBy_uses_wordpress_transport_without_safe_egress_requirement() {
 		$result = $this->invoke_onSendHttpRequestBy( 'https://example.com/data' );
+
+		$this->assert_is_wp_remote_mock_response( $result );
+		$this->assertSame( 503, $result['status'] );
+	}
+
+	public function test_onSendHttpRequestBy_uses_wordpress_transport_when_safe_egress_is_not_required() {
+		$result = $this->invoke_onSendHttpRequestBy( 'https://example.com/data', [ 'validateEgressIp' => false ] );
 
 		$this->assert_is_wp_remote_mock_response( $result );
 		$this->assertSame( 503, $result['status'] );
@@ -1764,7 +1770,7 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 		};
 	}
 
-	private function invoke_onSendHttpRequestBy( $url ) {
+	private function invoke_onSendHttpRequestBy( $url, $params_override = [] ) {
 		$response = null;
 		$status   = null;
 		$headers  = null;
@@ -1779,6 +1785,7 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 			'userAgent'       => null,
 			'destinationPath' => null,
 		];
+		$params = array_merge( $params, $params_override );
 
 		$threw = null;
 		try {

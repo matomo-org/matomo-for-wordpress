@@ -10,6 +10,7 @@
 * Bug fix: database transactions started through Matomo's database layer now take effect on
   WordPress's own database connection.
 * Security: Tag Manager improvements.
+* Security improvements.
 
 = 5.13.1 =
 * Bug fix: when the plugin is network activated, a blog's administrator now holds Matomo super

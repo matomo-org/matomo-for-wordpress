@@ -381,8 +381,10 @@ class WordPress extends Plugin
 	    }
 
         if (!empty($params['validateEgressIp'])) {
-            // Leave this request unhandled so Matomo core can use its pinned,
-            // redirect-revalidating transport.
+            if ((new \WP_Http())->block_request($url)) {
+                $status = 403;
+                $response = '';
+            }
             return;
         }
 
