@@ -24,6 +24,8 @@ use Piwik\Plugins\TagManager\Model\Container as UpstreamContainer;
  * Importing a container somebody uploaded is different (TagManager\API::importContainerVersion)
  * and is explicitly not covered, and neither is copying, which puts a script somewhere it was
  * not before.
+ *
+ * copyContainer() copies the stored variable names without the variable name check.
  */
 class Container extends UpstreamContainer
 {
@@ -31,6 +33,13 @@ class Container extends UpstreamContainer
     {
         return SecuredTemplateConstraints::suspendedFor(function () use ($idSite, $idContainer, $idContainerVersion, $name, $description) {
             return parent::createContainerVersion($idSite, $idContainer, $idContainerVersion, $name, $description);
+        });
+    }
+
+    public function copyContainer(int $idSite, string $idContainer, ?int $idDestinationSite = 0): string
+    {
+        return Variable::forStoredNames(function () use ($idSite, $idContainer, $idDestinationSite) {
+            return parent::copyContainer($idSite, $idContainer, $idDestinationSite);
         });
     }
 }

@@ -468,7 +468,7 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'MatomoHost' );
 
 				$this->expectException( ValidatorException::class );
-				$this->expectExceptionMessage( 'braces or angle brackets' );
+				$this->expectExceptionMessage( 'cannot contain' );
 
 				MatomoApiRequest::processRequest(
 					'TagManager.updateContainerVariable',
@@ -485,7 +485,7 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 		);
 	}
 
-	public function test_updateContainerVariable_should_refuse_markup_in_a_variable_name() {
+	public function test_updateContainerVariable_should_refuse_an_angle_bracket_in_a_variable_name() {
 		$this->require_tag_manager();
 
 		$id_site = $this->create_a_user_without_unfiltered_html();
@@ -496,7 +496,7 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'MatomoHost' );
 
 				$this->expectException( ValidatorException::class );
-				$this->expectExceptionMessage( 'braces or angle brackets' );
+				$this->expectExceptionMessage( 'cannot contain' );
 
 				MatomoApiRequest::processRequest(
 					'TagManager.updateContainerVariable',
@@ -505,10 +505,135 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 						'idContainer'        => $container['id_container'],
 						'idContainerVersion' => $container['id_version'],
 						'idVariable'         => $id_variable,
-						'name'               => '<img src=x onerror=alert(1)',
+						'name'               => 'a<b',
 						'parameters'         => [ 'constantValue' => '/' ],
 					]
 				);
+			}
+		);
+	}
+
+	public function names_with_characters_not_allowed_provider() {
+		return [
+			'an opening brace'    => [ 'a{b' ],
+			'a closing brace'     => [ 'a}b' ],
+			'a less-than sign'    => [ 'a<b' ],
+			'a greater-than sign' => [ 'Price > 100' ],
+		];
+	}
+
+	/**
+	 * @dataProvider names_with_characters_not_allowed_provider
+	 */
+	public function test_addContainerVariable_should_refuse_a_name_with_a_brace_or_an_angle_bracket( $variable_name ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $variable_name ) {
+				$container = $this->create_a_container( $id_site );
+
+				$this->expectException( ValidatorException::class );
+				$this->expectExceptionMessage( 'cannot contain' );
+
+				$this->add_a_constant_variable( $id_site, $container, $variable_name );
+			}
+		);
+	}
+
+	/**
+	 * @dataProvider names_with_characters_not_allowed_provider
+	 */
+	public function test_addContainerVariable_should_add_a_name_with_a_brace_or_an_angle_bracket_for_a_user_with_unfiltered_html( $variable_name ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_with_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $variable_name ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, $variable_name );
+
+				$variable = StaticContainer::get( VariableModel::class )->getContainerVariable( $id_site, $container['id_version'], $id_variable );
+
+				$this->assertSame( $variable_name, $variable['name'] );
+			}
+		);
+	}
+
+	public function names_with_a_space_at_either_end_provider() {
+		return [
+			'a space at the start' => [ ' x' ],
+			'a space at the end'   => [ 'x ' ],
+		];
+	}
+
+	/**
+	 * @dataProvider names_with_a_space_at_either_end_provider
+	 */
+	public function test_addContainerVariable_should_refuse_a_name_that_starts_or_ends_with_a_space( $variable_name ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $variable_name ) {
+				$container = $this->create_a_container( $id_site );
+
+				$this->expectException( ValidatorException::class );
+				$this->expectExceptionMessage( 'start or end with a space' );
+
+				StaticContainer::get( VariableModel::class )->addContainerVariable(
+					$id_site,
+					$container['id_version'],
+					( new ConstantVariable() )->getId(),
+					$variable_name,
+					[ 'constantValue' => '/' ],
+					false,
+					[]
+				);
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_change_a_variable_that_keeps_its_stored_name_with_an_angle_bracket() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->store_a_constant_variable( $id_site, $container, 'Price > 100', 'foo' );
+
+				$this->update_a_constant_variable( $id_site, $container, $id_variable, 'Price > 100', 'bar' );
+
+				$variable = StaticContainer::get( VariableModel::class )->getContainerVariable( $id_site, $container['id_version'], $id_variable );
+
+				$this->assertSame( 'Price > 100', $variable['name'] );
+				$this->assertSame( 'bar', $variable['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	public function test_copyVariable_should_copy_a_variable_with_a_stored_name_with_an_angle_bracket() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->store_a_constant_variable( $id_site, $container, 'Price > 100', 'foo' );
+
+				$variable_model = StaticContainer::get( VariableModel::class );
+				$id_copy        = $variable_model->copyVariable( $id_site, $container['id_version'], $id_variable );
+
+				$copy = $variable_model->getContainerVariable( $id_site, $container['id_version'], $id_copy );
+
+				$this->assertStringStartsWith( 'Price > 100', $copy['name'] );
+				$this->assertSame( 'foo', $copy['parameters']['constantValue'] );
 			}
 		);
 	}
@@ -1448,6 +1573,27 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 			( new CustomJsFunctionVariable() )->getId(),
 			$variable_name,
 			[ 'jsFunction' => $js_function ],
+			'',
+			[],
+			Date::now()->getDatetime()
+		);
+	}
+
+	/**
+	 * @param int    $id_site
+	 * @param array  $container what create_a_container() returned
+	 * @param string $variable_name
+	 * @param string $constant_value
+	 * @return int the variable ID
+	 * @see store_a_custom_html_tag() for why this goes in through the DAO
+	 */
+	private function store_a_constant_variable( $id_site, $container, $variable_name, $constant_value ) {
+		return StaticContainer::get( VariablesDao::class )->createVariable(
+			$id_site,
+			$container['id_version'],
+			( new ConstantVariable() )->getId(),
+			$variable_name,
+			[ 'constantValue' => $constant_value ],
 			'',
 			[],
 			Date::now()->getDatetime()
