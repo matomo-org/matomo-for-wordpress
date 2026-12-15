@@ -152,8 +152,8 @@ class SecuredTemplateFactory
     }
 
     /**
-     * A custom image, with its source constrained to image files on this site. Used to prevent
-     * exfiltration to another domain.
+     * A custom image, with its source constrained to URLs on this site that end in an image file
+     * extension. Used to prevent exfiltration to another domain.
      *
      * @param CustomImageTag $wrapped the instance this one stands in for
      * @return CustomImageTag

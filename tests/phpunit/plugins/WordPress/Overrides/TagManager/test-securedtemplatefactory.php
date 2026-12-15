@@ -145,10 +145,25 @@ class SecuredTemplateFactoryTest extends MatomoAnalytics_SharedFixture_TestCase 
 		$parameter->setValue( home_url( '/wp-admin/admin-ajax.php?action=example' ) );
 	}
 
-	public function test_customImageTag_should_reject_script_path_info_on_this_site() {
+	public function script_path_info_provider() {
+		return [
+			'.php'                => [ '/wp-admin/admin-ajax.php/pixel.gif' ],
+			'.php with a version' => [ '/script.php7/pixel.gif' ],
+			'.phtml'              => [ '/script.phtml/pixel.gif' ],
+			'.pht'                => [ '/script.pht/pixel.gif' ],
+			'.phar'               => [ '/script.phar/pixel.gif' ],
+			'upper case'          => [ '/script.PHTML/pixel.gif' ],
+			'deeper path info'    => [ '/script.phar/a/pixel.gif' ],
+		];
+	}
+
+	/**
+	 * @dataProvider script_path_info_provider
+	 */
+	public function test_customImageTag_should_reject_script_path_info_on_this_site( $path ) {
 		$parameter = $this->find_parameter( $this->template_factory->customImageTag( new CustomImageTag() ), 'customImageSrc' );
 		$this->expectException( ValidatorException::class );
-		$parameter->setValue( home_url( '/wp-admin/admin-ajax.php/pixel.gif' ) );
+		$parameter->setValue( home_url( $path ) );
 	}
 
 	public function refused_image_url_provider() {
