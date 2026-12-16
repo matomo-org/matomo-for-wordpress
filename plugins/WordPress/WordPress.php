@@ -380,6 +380,9 @@ class WordPress extends Plugin
     		return;
 	    }
 
+        // requests that need egress IP validation stay with Matomo core's own transport (curl). They do
+        // not go through wp_remote_request(), so WordPress proxy settings and HTTP API filters do not
+        // apply to them.
         if (!empty($params['validateEgressIp'])) {
             if ((new \WP_Http())->block_request($url)) {
                 $status = 403;
