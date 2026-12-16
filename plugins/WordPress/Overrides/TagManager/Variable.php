@@ -22,7 +22,8 @@ use Piwik\Validators\Exception as ValidatorException;
  * field uses, directly or through other variables.
  *
  * A name that is already stored is not checked again: an update that keeps the name, an update
- * that restores the name this instance replaced, and a copy of stored variables.
+ * that restores the name this instance replaced, and a copy of stored variables. A copy of a
+ * container decodes each name again, so a name that this changes is checked.
  *
  * Only a variable needs this. A "{{...}}" reference names a variable, so a tag's or a trigger's
  * name is never interpolated into anything.
@@ -41,6 +42,12 @@ class Variable extends UpstreamVariable
     private static $namesAreStored = false;
 
     /**
+     * @var string[]|null the stored names the variables that are added can have, or null when every
+     *                    name they have is a stored name
+     */
+    private static $storedNames = null;
+
+    /**
      * @var array<string, string[]> for each variable this instance renamed, the name before and the name after
      */
     private $renames = [];
@@ -50,17 +57,20 @@ class Variable extends UpstreamVariable
      * from stored variables.
      *
      * @param callable $callback
+     * @param string[]|null $storedNames the stored names, when the callback can add a variable with
+     *                                   a name that is different from them; such a name is checked
      * @return mixed whatever the callback returns
      */
-    public static function forStoredNames(callable $callback)
+    public static function forStoredNames(callable $callback, ?array $storedNames = null)
     {
-        $previous = self::$namesAreStored;
+        $previous = [self::$namesAreStored, self::$storedNames];
         self::$namesAreStored = true;
+        self::$storedNames = $storedNames;
 
         try {
             return $callback();
         } finally {
-            self::$namesAreStored = $previous;
+            list(self::$namesAreStored, self::$storedNames) = $previous;
         }
     }
 
@@ -124,11 +134,19 @@ class Variable extends UpstreamVariable
      */
     private function checkNameIsAllowed($name)
     {
-        if (self::$namesAreStored || !SecuredTemplateConstraints::areRequired()) {
+        if (!is_string($name) || !SecuredTemplateConstraints::areRequired()) {
             return;
         }
 
-        if (is_string($name) && (preg_match('/[{}<>]/', $name) || trim($name) !== $name)) {
+        if (self::$namesAreStored) {
+            if (self::$storedNames === null || in_array($name, self::$storedNames, true)) {
+                return;
+            }
+        } elseif (urldecode($name) !== $name) {
+            throw new ValidatorException(Piwik::translate('WordPress_TagManagerVariableNameCharactersNotAllowed'));
+        }
+
+        if (preg_match('/[{}<>]/', $name) || trim($name) !== $name) {
             throw new ValidatorException(Piwik::translate('WordPress_TagManagerVariableNameCharactersNotAllowed'));
         }
     }

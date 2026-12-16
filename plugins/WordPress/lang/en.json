@@ -12,7 +12,7 @@
     "NoMeasurableSettingsAvailable": "No website specific settings for this plugin are currently available. This usually means there are some global settings that must be set for the plugin in the %1$sMatomo Admin%2$s.",
     "AIBotTrackingIsNotEnabled": "AI bot tracking is not currently enabled in Matomo for WordPress. %1$sIt must be enabled before you will see data in these reports.%2$s",
     "TagManagerNoVariableInterpolation": "Referencing another variable is not allowed here, so \"{{\" and \"}}\" cannot be used. Enter the value itself.",
-    "TagManagerVariableNameCharactersNotAllowed": "A variable name cannot contain \"{\", \"}\", \"<\" or \">\", or start or end with a space.",
+    "TagManagerVariableNameCharactersNotAllowed": "A variable name cannot contain \"{\", \"}\", \"<\", \">\" or URL-encoded characters, such as \"%%20\" or \"+\", or start or end with a space or a line break.",
     "TagManagerLookupValueNotAllowed": "In a lookup table, each value to convert to has to be a single text or number. A list or a group of values cannot be used.",
     "TagManagerVariableUsedByRestrictedField": "This variable is used in a place that you are not allowed to change, so you cannot change or delete this variable, or add a variable with this name.",
     "TagManagerUrlNotAllowed": "This is not a valid URL for this site.",

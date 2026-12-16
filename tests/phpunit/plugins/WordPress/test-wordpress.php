@@ -20,6 +20,7 @@ use Piwik\Plugins\TagManager\Dao\TagsDao;
 use Piwik\Plugins\TagManager\Dao\VariablesDao;
 use Piwik\Plugins\TagManager\Model\Container as ContainerModel;
 use Piwik\Plugins\TagManager\Model\Tag as TagModel;
+use Piwik\Plugins\TagManager\Model\Trigger as TriggerModel;
 use Piwik\Plugins\TagManager\Model\Variable as VariableModel;
 use Piwik\Plugins\TagManager\Template\Tag\CustomHtmlTag;
 use Piwik\Plugins\TagManager\Template\Tag\CustomImageTag;
@@ -634,6 +635,209 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 
 				$this->assertStringStartsWith( 'Price > 100', $copy['name'] );
 				$this->assertSame( 'foo', $copy['parameters']['constantValue'] );
+			}
+		);
+	}
+
+	public function names_that_a_url_decode_changes_provider() {
+		return [
+			'an encoded less-than sign' => [ 'a%3Cb' ],
+			'an encoded percent sign'   => [ 'a%253Cb' ],
+			'a plus sign'               => [ 'a+b' ],
+		];
+	}
+
+	/**
+	 * @dataProvider names_that_a_url_decode_changes_provider
+	 */
+	public function test_addContainerVariable_should_refuse_a_name_that_a_url_decode_changes( $variable_name ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $variable_name ) {
+				$container = $this->create_a_container( $id_site );
+
+				$this->expectException( ValidatorException::class );
+				$this->expectExceptionMessage( 'cannot contain' );
+
+				$this->add_a_constant_variable_through_the_model( $id_site, $container, $variable_name );
+			}
+		);
+	}
+
+	/**
+	 * @dataProvider names_that_a_url_decode_changes_provider
+	 */
+	public function test_addContainerVariable_should_add_a_name_that_a_url_decode_changes_for_a_user_with_unfiltered_html( $variable_name ) {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_with_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site, $variable_name ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable_through_the_model( $id_site, $container, $variable_name );
+
+				$variable = StaticContainer::get( VariableModel::class )->getContainerVariable( $id_site, $container['id_version'], $id_variable );
+
+				$this->assertSame( $variable_name, $variable['name'] );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_refuse_a_name_with_an_encoded_space_at_the_start() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->add_a_constant_variable( $id_site, $container, 'MatomoHost' );
+
+				try {
+					$this->update_a_constant_variable( $id_site, $container, $id_variable, "%20MatomoHost'", '/' );
+					$this->fail( 'the new name has to be refused' );
+				} catch ( ValidatorException $e ) {
+					$this->assertStringContainsString( 'start or end with a space', $e->getMessage() );
+				}
+
+				$this->assertSame( 'MatomoHost', $this->get_a_variable( $id_site, $container, $id_variable )['name'] );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_restore_a_stored_name_that_the_same_model_replaced() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->store_a_constant_variable( $id_site, $container, 'Price > 100', 'foo' );
+
+				$variable_model = StaticContainer::getContainer()->make( VariableModel::class );
+				$variable_model->updateContainerVariable( $id_site, $container['id_version'], $id_variable, 'Price', [ 'constantValue' => 'foo' ], false, [] );
+				$variable_model->updateContainerVariable( $id_site, $container['id_version'], $id_variable, 'Price > 100', [ 'constantValue' => 'foo' ], false, [] );
+
+				$this->assertSame( 'Price > 100', $this->get_a_variable( $id_site, $container, $id_variable )['name'] );
+			}
+		);
+	}
+
+	public function test_updateContainerVariable_should_refuse_a_stored_name_that_another_model_replaced() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container   = $this->create_a_container( $id_site );
+				$id_variable = $this->store_a_constant_variable( $id_site, $container, 'Price > 100', 'foo' );
+
+				StaticContainer::getContainer()->make( VariableModel::class )->updateContainerVariable( $id_site, $container['id_version'], $id_variable, 'Price', [ 'constantValue' => 'foo' ], false, [] );
+
+				$this->expectException( ValidatorException::class );
+				$this->expectExceptionMessage( 'cannot contain' );
+
+				StaticContainer::getContainer()->make( VariableModel::class )->updateContainerVariable( $id_site, $container['id_version'], $id_variable, 'Price > 100', [ 'constantValue' => 'foo' ], false, [] );
+			}
+		);
+	}
+
+	public function test_copyContainer_should_copy_stored_variable_names() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container = $this->create_a_container( $id_site );
+				$this->store_a_constant_variable( $id_site, $container, 'Price > 100', 'foo' );
+				$this->store_a_constant_variable( $id_site, $container, 'a+b', 'bar' );
+
+				$id_copy = StaticContainer::get( ContainerModel::class )->copyContainer( $id_site, $container['id_container'] );
+				$copy    = [
+					'id_container' => $id_copy,
+					'id_version'   => $this->get_draft_version_of( $id_site, $id_copy ),
+				];
+
+				$names = $this->get_container_variable_names( $id_site, $copy );
+
+				$this->assertContains( 'Price > 100', $names );
+				$this->assertContains( 'a b', $names );
+			}
+		);
+	}
+
+	public function test_copyContainer_should_refuse_a_stored_variable_name_that_the_copy_changes_to_a_name_not_allowed() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container = $this->create_a_container( $id_site );
+				$this->store_a_constant_variable( $id_site, $container, 'a%3Cb', 'foo' );
+
+				$container_model = StaticContainer::get( ContainerModel::class );
+				$before          = count( $container_model->getContainers( $id_site ) );
+
+				try {
+					$container_model->copyContainer( $id_site, $container['id_container'] );
+					$this->fail( 'the copy has to be refused' );
+				} catch ( ValidatorException $e ) {
+					$this->assertStringContainsString( 'cannot contain', $e->getMessage() );
+				}
+
+				$this->assertCount( $before, $container_model->getContainers( $id_site ) );
+			}
+		);
+	}
+
+	public function test_copyTrigger_should_copy_a_variable_with_a_stored_name_with_an_angle_bracket() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container = $this->create_a_container( $id_site );
+				$this->store_a_constant_variable( $id_site, $container, 'Price > 100', 'foo' );
+				$id_trigger = $this->add_a_page_view_trigger_with_a_condition_on( $id_site, $container, 'Price > 100' );
+
+				$destination = $this->create_a_container( $id_site );
+				StaticContainer::get( TriggerModel::class )->copyTrigger( (int) $id_site, $container['id_version'], (int) $id_trigger, (int) $id_site, $destination['id_container'] );
+
+				$this->assertContains( 'Price > 100', $this->get_container_variable_names( $id_site, $destination ) );
+			}
+		);
+	}
+
+	public function test_copyTag_should_copy_a_variable_with_a_stored_name_with_an_angle_bracket() {
+		$this->require_tag_manager();
+
+		$id_site = $this->create_a_user_without_unfiltered_html();
+
+		Access::doAsSuperUser(
+			function () use ( $id_site ) {
+				$container = $this->create_a_container( $id_site );
+				$this->store_a_constant_variable( $id_site, $container, 'Price > 100', 'foo' );
+				$id_trigger = $this->add_a_page_view_trigger_with_a_condition_on( $id_site, $container, 'Price > 100' );
+				$id_tag     = $this->store_a_custom_image_tag(
+					$id_site,
+					array_merge( $container, [ 'id_trigger' => $id_trigger ] ),
+					'a tracking pixel on this site',
+					home_url( '/pixel.gif' )
+				);
+
+				$destination = $this->create_a_container( $id_site );
+				StaticContainer::get( TagModel::class )->copyTag( (int) $id_site, $container['id_version'], (int) $id_tag, (int) $id_site, $destination['id_container'] );
+
+				$this->assertContains( 'Price > 100', $this->get_container_variable_names( $id_site, $destination ) );
 			}
 		);
 	}
@@ -1676,6 +1880,50 @@ class WordPressTest extends MatomoAnalytics_SharedFixture_TestCase {
 				'parameters'         => $parameters,
 				'fireTriggerIds'     => [ $container['id_trigger'] ],
 			]
+		);
+	}
+
+	/**
+	 * @param int    $id_site
+	 * @param array  $container what create_a_container() returned
+	 * @param string $variable_name
+	 * @return int the trigger ID
+	 */
+	private function add_a_page_view_trigger_with_a_condition_on( $id_site, $container, $variable_name ) {
+		return MatomoApiRequest::processRequest(
+			'TagManager.addContainerTrigger',
+			[
+				'idSite'             => $id_site,
+				'idContainer'        => $container['id_container'],
+				'idContainerVersion' => $container['id_version'],
+				'type'               => PageViewTrigger::ID,
+				'name'               => 'page views with a condition ' . uniqid(),
+				'conditions'         => [
+					[
+						'actual'     => $variable_name,
+						'comparison' => 'equals',
+						'expected'   => 'foo',
+					],
+				],
+			]
+		);
+	}
+
+	/**
+	 * @param int    $id_site
+	 * @param array  $container what create_a_container() returned
+	 * @param string $variable_name
+	 * @return int the variable ID
+	 */
+	private function add_a_constant_variable_through_the_model( $id_site, $container, $variable_name ) {
+		return StaticContainer::get( VariableModel::class )->addContainerVariable(
+			$id_site,
+			$container['id_version'],
+			( new ConstantVariable() )->getId(),
+			$variable_name,
+			[ 'constantValue' => '/' ],
+			false,
+			[]
 		);
 	}
 
