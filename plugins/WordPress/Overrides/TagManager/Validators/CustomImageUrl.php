@@ -41,7 +41,7 @@ class CustomImageUrl extends BaseValidator
             throw new Exception(Piwik::translate('WordPress_TagManagerImageUrlNotAllowed'));
         }
 
-        $path =isset($parts['path']) ? rawurldecode($parts['path']) : '';
+        $path = isset($parts['path']) ? rawurldecode($parts['path']) : '';
         $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
         $allowedExtensions = ['avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'webp'];
 
