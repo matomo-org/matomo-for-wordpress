@@ -161,6 +161,15 @@ The Tag Manager can be disabled by placing `define('MATOMO_ENABLE_TAG_MANAGER', 
 
 The Tag Manager does currently not work in WP Multisite mode.
 
+= Can I disable the Tag Manager URL security restrictions?
+By default, the Tag Manager limits what users without the `unfiltered_html` capability can enter in some templates. If these limits block a custom tracker setup, add this to your `wp-config.php`:
+
+`define('MATOMO_TAG_MANAGER_RESTRICT_URLS', false);`
+
+You can also return false from the `matomo_tag_manager_restrict_urls` filter. Only do this if you trust every user who can edit Tag Manager containers.
+
+The limits apply when a value is saved. Values already stored are not checked again, so review older container versions before you publish or roll back to them.
+
 = How do you support WP Multisite?
 [Click here to learn more](https://matomo.org/faq/wordpress/does-it-support-wp-multisite/)
 

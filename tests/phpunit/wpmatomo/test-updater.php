@@ -3,6 +3,7 @@
  * @package matomo
  */
 
+use Piwik\Plugins\WordPress\Overrides\TagManager\SecuredTemplateConstraints;
 use WpMatomo\Settings;
 use WpMatomo\Updater;
 use WpMatomo\User;
@@ -159,6 +160,32 @@ class UpdaterTest extends MatomoAnalytics_SharedFixture_TestCase {
 
 		$columns = $this->get_columns_for( 'tagmanager_container' );
 		$this->assertContains( 'ignoreGtmDataLayer', $columns );
+	}
+
+	public function test_update_runs_tag_manager_updates_without_the_extra_tag_manager_checks() {
+		\Piwik\Access::doAsSuperUser(
+			function () {
+				\Piwik\Plugin\Manager::getInstance()->activatePlugin( 'TagManager' );
+			}
+		);
+
+		$settings  = new Settings();
+		$installer = new \WpMatomo\Installer( $settings );
+		$installer->install();
+
+		$suspended_per_component = [];
+		\Piwik\EventDispatcher::getInstance()->addObserver(
+			'Updater.componentUpdated',
+			function ( $name ) use ( &$suspended_per_component ) {
+				$suspended_per_component[ $name ] = SecuredTemplateConstraints::areSuspended();
+			}
+		);
+
+		$this->updater->update( '4.12.0' );
+
+		$this->assertArrayHasKey( 'TagManager', $suspended_per_component );
+		$this->assertTrue( $suspended_per_component['TagManager'] );
+		$this->assertFalse( SecuredTemplateConstraints::areSuspended() );
 	}
 
 	private function remove_log_conversion_dimensions( $dimensions_to_remove ) {
