@@ -209,6 +209,9 @@ class API extends Feature {
 	}
 
 	private function execute_request( $api_method, $with_idsite, $params ) {
+		$params['module'] = 'API';
+		$params['method'] = $api_method;
+
 		if ( $with_idsite ) {
 			$site   = new Site();
 			$idsite = $site->get_current_matomo_site_id();
@@ -228,7 +231,11 @@ class API extends Feature {
 		unset( $_POST['token_auth'] );
 		unset( $params['token_auth'] );
 
+		unset( $_GET['module'], $_GET['action'], $_GET['method'] );
+		unset( $_POST['module'], $_POST['action'], $_POST['method'] );
+
 		Bootstrap::do_bootstrap();
+		Request::setIsRootRequestApiRequest( null );
 
 		// refs https://github.com/matomo-org/matomo-for-wordpress/issues/370 ensuring segment will be used from default request when
 		// creating new request object and not the encoded segment
