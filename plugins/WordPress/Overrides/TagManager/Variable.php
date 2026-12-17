@@ -17,9 +17,13 @@ use Piwik\Plugins\TagManager\Model\Variable as UpstreamVariable;
 use Piwik\Validators\Exception as ValidatorException;
 
 /**
- * Overrides Tag Manager's variable model, refusing a variable name that can be read as a
- * reference to another variable, and refusing to add, change or delete a variable that an
- * Administrator-only field uses, directly or through other variables.
+ * Overrides Tag Manager's variable model, refusing some characters in a variable name that is
+ * added or changed, and refusing to add, change or delete a variable that an Administrator-only
+ * field uses, directly or through other variables.
+ *
+ * A name that is already stored is not checked again: an update that keeps the name, an update
+ * that restores the name this instance replaced, and a copy of stored variables. A copy of a
+ * container decodes each name again, so a name that this changes is checked.
  *
  * Only a variable needs this. A "{{...}}" reference names a variable, so a tag's or a trigger's
  * name is never interpolated into anything.
@@ -32,9 +36,47 @@ class Variable extends UpstreamVariable
      */
     private static $nameCollation = null;
 
+    /**
+     * @var bool whether the names of the variables that are added are taken from stored variables
+     */
+    private static $namesAreStored = false;
+
+    /**
+     * @var string[]|null the stored names the variables that are added can have, or null when every
+     *                    name they have is a stored name
+     */
+    private static $storedNames = null;
+
+    /**
+     * @var array<string, string[]> for each variable this instance renamed, the name before and the name after
+     */
+    private $renames = [];
+
+    /**
+     * Runs the callback without the name check. Only used for adding variables with names taken
+     * from stored variables.
+     *
+     * @param callable $callback
+     * @param string[]|null $storedNames the stored names, when the callback can add a variable with
+     *                                   a name that is different from them; such a name is checked
+     * @return mixed whatever the callback returns
+     */
+    public static function forStoredNames(callable $callback, ?array $storedNames = null)
+    {
+        $previous = [self::$namesAreStored, self::$storedNames];
+        self::$namesAreStored = true;
+        self::$storedNames = $storedNames;
+
+        try {
+            return $callback();
+        } finally {
+            list(self::$namesAreStored, self::$storedNames) = $previous;
+        }
+    }
+
     public function addContainerVariable($idSite, $idContainerVersion, $type, $name, $parameters, $defaultValue, $lookupTable, $description = '')
     {
-        $this->checkNameIsNotAVariableReference($name);
+        $this->checkNameIsAllowed($name);
         $this->checkLookupOutputsAreScalar($lookupTable);
         $this->checkVariableIsNotUsedByRestrictedParameters($idSite, $idContainerVersion, $name);
 
@@ -43,11 +85,38 @@ class Variable extends UpstreamVariable
 
     public function updateContainerVariable($idSite, $idContainerVersion, $idVariable, $name, $parameters, $defaultValue, $lookupTable, $description = '')
     {
-        $this->checkNameIsNotAVariableReference($name);
+        $key = (int) $idSite . '-' . (int) $idContainerVersion . '-' . (int) $idVariable;
+        $variable = $this->getContainerVariable($idSite, $idContainerVersion, $idVariable);
+        $storedName = isset($variable['name']) ? $variable['name'] : null;
+
+        if (!$this->isStoredName($key, $name, $storedName)) {
+            $this->checkNameIsAllowed($name);
+        }
+
         $this->checkLookupOutputsAreScalar($lookupTable);
         $this->checkVariableIsNotUsedByRestrictedParameters($idSite, $idContainerVersion, $name, $idVariable);
 
-        return parent::updateContainerVariable($idSite, $idContainerVersion, $idVariable, $name, $parameters, $defaultValue, $lookupTable, $description);
+        $result = parent::updateContainerVariable($idSite, $idContainerVersion, $idVariable, $name, $parameters, $defaultValue, $lookupTable, $description);
+
+        if (is_string($storedName) && $storedName !== $name) {
+            $this->renames[$key] = [$storedName, $name];
+        }
+
+        return $result;
+    }
+
+    public function copyVariable(int $idSite, int $idContainerVersion, int $idVariable, ?int $idDestinationSite = 0, ?string $idDestinationContainer = null): int
+    {
+        return self::forStoredNames(function () use ($idSite, $idContainerVersion, $idVariable, $idDestinationSite, $idDestinationContainer) {
+            return parent::copyVariable($idSite, $idContainerVersion, $idVariable, $idDestinationSite, $idDestinationContainer);
+        });
+    }
+
+    public function copyReferencedVariables(array &$entity, int $idSite, int $idContainerVersion, ?int $idDestinationSite = 0, ?int $idDestinationVersion = 0): void
+    {
+        self::forStoredNames(function () use (&$entity, $idSite, $idContainerVersion, $idDestinationSite, $idDestinationVersion) {
+            parent::copyReferencedVariables($entity, $idSite, $idContainerVersion, $idDestinationSite, $idDestinationVersion);
+        });
     }
 
     public function deleteContainerVariable($idSite, $idContainerVersion, $idVariable, $skipReferenceCheck = false)
@@ -63,15 +132,41 @@ class Variable extends UpstreamVariable
      * @param mixed $name
      * @throws ValidatorException
      */
-    private function checkNameIsNotAVariableReference($name)
+    private function checkNameIsAllowed($name)
     {
-        if (!SecuredTemplateConstraints::areRequired()) {
+        if (!is_string($name) || !SecuredTemplateConstraints::areRequired()) {
             return;
         }
 
-        if (is_string($name) && preg_match('/\{\{|\}\}/', $name)) {
-            throw new ValidatorException(Piwik::translate('WordPress_TagManagerVariableNameBracesNotAllowed'));
+        if (self::$namesAreStored) {
+            if (self::$storedNames === null || in_array($name, self::$storedNames, true)) {
+                return;
+            }
+        } elseif (urldecode($name) !== $name) {
+            throw new ValidatorException(Piwik::translate('WordPress_TagManagerVariableNameCharactersNotAllowed'));
         }
+
+        if (preg_match('/[{}<>]/', $name) || trim($name) !== $name) {
+            throw new ValidatorException(Piwik::translate('WordPress_TagManagerVariableNameCharactersNotAllowed'));
+        }
+    }
+
+    /**
+     * Whether the name is the one the variable is stored with, or the one it had before this
+     * instance renamed it.
+     *
+     * @param string $key
+     * @param mixed $name
+     * @param string|null $storedName
+     * @return bool
+     */
+    private function isStoredName($key, $name, $storedName)
+    {
+        if ($name === $storedName) {
+            return true;
+        }
+
+        return isset($this->renames[$key]) && $this->renames[$key] === [$name, $storedName];
     }
 
     /**
