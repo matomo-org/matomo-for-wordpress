@@ -8,7 +8,9 @@
 
 namespace Piwik\Plugins\WordPress\Overrides\TagManager;
 
+use Piwik\Container\StaticContainer;
 use Piwik\Plugins\TagManager\Model\Container as UpstreamContainer;
+use Piwik\Plugins\TagManager\Model\Variable as UpstreamVariable;
 
 /**
  * Tag Manager's container model, with the secured templates' extra checks suspended while a
@@ -23,7 +25,10 @@ use Piwik\Plugins\TagManager\Model\Container as UpstreamContainer;
  *
  * Importing a container somebody uploaded is different (TagManager\API::importContainerVersion)
  * and is explicitly not covered, and neither is copying, which puts a script somewhere it was
- * not before.
+ * not before. The template checks stay on when a container is copied.
+ *
+ * copyContainer() does not run the variable name check on the stored variable names. The copy
+ * decodes each name again, and a name that this changes is checked.
  */
 class Container extends UpstreamContainer
 {
@@ -32,5 +37,22 @@ class Container extends UpstreamContainer
         return SecuredTemplateConstraints::suspendedFor(function () use ($idSite, $idContainer, $idContainerVersion, $name, $description) {
             return parent::createContainerVersion($idSite, $idContainer, $idContainerVersion, $name, $description);
         });
+    }
+
+    public function copyContainer(int $idSite, string $idContainer, ?int $idDestinationSite = 0): string
+    {
+        $this->checkContainerExists($idSite, $idContainer);
+
+        $container = $this->getContainer($idSite, $idContainer);
+        $storedNames = [];
+
+        if (!empty($container['draft']['idcontainerversion'])) {
+            $variables = StaticContainer::get(UpstreamVariable::class)->getContainerVariables($idSite, $container['draft']['idcontainerversion']);
+            $storedNames = array_column($variables, 'name');
+        }
+
+        return Variable::forStoredNames(function () use ($idSite, $idContainer, $idDestinationSite) {
+            return parent::copyContainer($idSite, $idContainer, $idDestinationSite);
+        }, $storedNames);
     }
 }

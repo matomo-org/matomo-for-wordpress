@@ -17,6 +17,7 @@ use Piwik\Db;
 use Piwik\Filesystem;
 use Piwik\Option;
 use Piwik\Plugins\Installation\ServerFilesGenerator;
+use Piwik\Plugins\WordPress\Overrides\TagManager\SecuredTemplateConstraints;
 use Piwik\SettingsServer;
 use Piwik\Version;
 use WP_Upgrader;
@@ -277,7 +278,13 @@ class Updater {
 			}
 
 			self::ensure_log_tables_have_correct_row_format();
-			$result = $updater->updateComponents( $components_with_update_file );
+			// update files only re-save what is already stored, and cron or WP-CLI run them without a user,
+			// so the extra Tag Manager checks for users without unfiltered_html must not apply here
+			$result = SecuredTemplateConstraints::suspendedFor(
+				function () use ( $updater, $components_with_update_file ) {
+					return $updater->updateComponents( $components_with_update_file );
+				}
+			);
 		} catch ( Exception $e ) {
 			self::unlock();
 			throw $e;

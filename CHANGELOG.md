@@ -10,6 +10,11 @@
 * Bug fix: database transactions started through Matomo's database layer now take effect on
   WordPress's own database connection.
 * Security: Tag Manager improvements.
+* Security: the Tag Manager restricts more template fields for users without the unfiltered_html
+  capability. To turn the new checks off, define `MATOMO_TAG_MANAGER_RESTRICT_URLS` as false or use
+  the `matomo_tag_manager_restrict_urls` filter, but only if you trust every user who can edit
+  containers. Values already stored are not checked again, so review older container versions
+  before you publish or roll back to them.
 * Security: further improvements.
 
 = 5.13.1 =

@@ -12,9 +12,14 @@ use Piwik\Plugins\TagManager\Template\Tag\CustomHtmlTag;
 use Piwik\Plugins\TagManager\Template\Tag\CustomImageTag;
 use Piwik\Plugins\TagManager\Template\Variable\CustomJsFunctionVariable;
 use Piwik\Plugins\TagManager\Template\Variable\CustomRequestProcessingVariable;
+use Piwik\Plugins\TagManager\Template\Variable\JavaScriptVariable;
 use Piwik\Plugins\TagManager\Template\Variable\MatomoConfigurationVariable;
+use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\CustomImageUrl;
+use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\MatomoAppUrl;
+use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoAuthenticationParameters;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoPathTraversal;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NoVariableInterpolation;
+use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\NotCustomEndpoint;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\SiteOwnUrl;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\TrackerEndpointPath;
 use Piwik\Plugins\WordPress\Overrides\TagManager\Validators\UnfilteredHtmlRequired;
@@ -26,6 +31,23 @@ use Piwik\Validators\Exception as ValidatorException;
  */
 class SecuredTemplateFactory
 {
+    /**
+     * Whether the authenticated-request and Matomo URL hardening is enabled.
+     *
+     * Set MATOMO_TAG_MANAGER_RESTRICT_URLS to false in wp-config.php, or use the
+     * matomo_tag_manager_restrict_urls filter to support custom tracker deployments.
+     * Hardening is enabled by default. Other template restrictions remain active.
+     *
+     * @return bool
+     */
+    private static function isUrlHardeningEnabled(): bool
+    {
+        $enabled = !defined('MATOMO_TAG_MANAGER_RESTRICT_URLS') || MATOMO_TAG_MANAGER_RESTRICT_URLS;
+
+        // only false disables the hardening, so a filter that returns nothing keeps it
+        return false !== apply_filters('matomo_tag_manager_restrict_urls', $enabled);
+    }
+
     /**
      * @return array<class-string, callable>
      */
@@ -42,11 +64,17 @@ class SecuredTemplateFactory
      */
     public function getVariableReplacements()
     {
-        return [
+        $replacements = [
             MatomoConfigurationVariable::class => [$this, 'matomoConfigurationVariable'],
             CustomJsFunctionVariable::class => [$this, 'customJsFunctionVariable'],
             CustomRequestProcessingVariable::class => [$this, 'customRequestProcessingVariable'],
         ];
+
+        if (self::isUrlHardeningEnabled()) {
+            $replacements[JavaScriptVariable::class] = [$this, 'javaScriptVariable'];
+        }
+
+        return $replacements;
     }
 
     /**
@@ -72,7 +100,7 @@ class SecuredTemplateFactory
     {
         return [
             CustomHtmlTag::class => ['customHtml' => [new UnfilteredHtmlRequired()]],
-            CustomImageTag::class => ['customImageSrc' => [new SiteOwnUrl()]],
+            CustomImageTag::class => ['customImageSrc' => [new CustomImageUrl()]],
         ];
     }
 
@@ -81,15 +109,29 @@ class SecuredTemplateFactory
      */
     private static function variableFieldValidators()
     {
-        return [
+        $restrictUrls = self::isUrlHardeningEnabled();
+        // The opt-out keeps the same-site URL and tracker endpoint extension checks
+        $endpointValidators = [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath()];
+
+        $validators = [
             MatomoConfigurationVariable::class => [
-                'matomoUrl' => [new SiteOwnUrl()],
-                'jsEndpointCustom' => [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath()],
-                'trackingEndpointCustom' => [new NoVariableInterpolation(), new NoPathTraversal(), new TrackerEndpointPath()],
+                'matomoUrl' => $restrictUrls ? [new MatomoAppUrl()] : [new SiteOwnUrl()],
+                'jsEndpointCustom' => $endpointValidators,
+                'trackingEndpointCustom' => $endpointValidators,
             ],
             CustomJsFunctionVariable::class => ['jsFunction' => [new UnfilteredHtmlRequired()]],
             CustomRequestProcessingVariable::class => ['jsFunction' => [new UnfilteredHtmlRequired()]],
         ];
+
+        if ($restrictUrls) {
+            // Only the endpoints Matomo lists can be chosen, so the custom endpoint fields are not used
+            $validators[MatomoConfigurationVariable::class]['jsEndpoint'] = [new NotCustomEndpoint()];
+            $validators[MatomoConfigurationVariable::class]['trackingEndpoint'] = [new NotCustomEndpoint()];
+            $validators[MatomoConfigurationVariable::class]['appendToTrackingUrl'] = [new NoVariableInterpolation(), new NoAuthenticationParameters()];
+            $validators[JavaScriptVariable::class] = ['variableName' => [new UnfilteredHtmlRequired()]];
+        }
+
+        return $validators;
     }
 
     /**
@@ -110,8 +152,8 @@ class SecuredTemplateFactory
     }
 
     /**
-     * A custom image, with its source constrained to this site. Used to prevent
-     * exfiltration to another domain.
+     * A custom image, with its source constrained to URLs on this site that end in an image file
+     * extension. Used to prevent exfiltration to another domain.
      *
      * @param CustomImageTag $wrapped the instance this one stands in for
      * @return CustomImageTag
@@ -127,8 +169,8 @@ class SecuredTemplateFactory
     }
 
     /**
-     * The Matomo Configuration variable, with the parameters that decide which origin the tracker
-     * is loaded from constrained to this site.
+     * The Matomo Configuration variable, with the tracker base and endpoints constrained to this
+     * Matomo for WordPress installation.
      *
      * This one is narrowed rather than refused for the additional reason that it is the variable
      * Tag Manager users need most.
@@ -148,6 +190,23 @@ class SecuredTemplateFactory
             ],
             ['matomoUrl' => self::siteOwnDefaultUrl()]
         ) extends MatomoConfigurationVariable {
+            use SecuredTemplate;
+        };
+    }
+
+    /**
+     * Prevent use of the JavaScript Variable template, which reads any property of the visitor's
+     * global JavaScript namespace.
+     *
+     * @param JavaScriptVariable $wrapped
+     * @return JavaScriptVariable
+     */
+    public function javaScriptVariable(JavaScriptVariable $wrapped)
+    {
+        return new class(
+            $wrapped,
+            self::variableFieldValidators()[JavaScriptVariable::class]
+        ) extends JavaScriptVariable {
             use SecuredTemplate;
         };
     }
@@ -220,7 +279,7 @@ class SecuredTemplateFactory
     }
 
     /**
-     * Replaces a default URL that SiteOwnUrl would refuse with one this site does answer to.
+     * Replaces a default URL that the matomoUrl field would refuse with this installation's Matomo app.
      *
      * @return \Closure
      */
@@ -228,7 +287,7 @@ class SecuredTemplateFactory
     {
         return function ($default) {
             foreach (self::siteOwnUrlCandidates($default) as $candidate) {
-                if (self::isSiteOwnUrl($candidate)) {
+                if (self::isAllowedMatomoUrl($candidate)) {
                     return $candidate;
                 }
             }
@@ -260,16 +319,18 @@ class SecuredTemplateFactory
 
     /**
      * @param mixed $value
-     * @return bool whether SiteOwnUrl accepts the value as a URL of this site
+     * @return bool whether the matomoUrl field's validators accept the value
      */
-    private static function isSiteOwnUrl($value)
+    private static function isAllowedMatomoUrl($value)
     {
         if (!is_string($value) || '' === $value) {
             return false;
         }
 
         try {
-            (new SiteOwnUrl())->validate($value);
+            foreach (self::variableFieldValidators()[MatomoConfigurationVariable::class]['matomoUrl'] as $validator) {
+                $validator->validate($value);
+            }
         } catch (ValidatorException $e) {
             return false;
         }
