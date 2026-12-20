@@ -15,6 +15,7 @@
   the `matomo_tag_manager_restrict_urls` filter, but only if you trust every user who can edit
   containers. Values already stored are not checked again, so review older container versions
   before you publish or roll back to them.
+* Security: further improvements.
 
 = 5.13.1 =
 * Bug fix: when the plugin is network activated, a blog's administrator now holds Matomo super
