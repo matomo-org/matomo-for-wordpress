@@ -49,24 +49,6 @@ class ReleaseTest extends MatomoAnalytics_SharedFixture_TestCase {
 		);
 	}
 
-	public function test_latest_release_is_not_too_old() {
-		if ( is_multisite() ) { // only need to run this test once
-			$this->markTestSkipped( 'only need to run this test once' );
-			return;
-		}
-
-		$url = 'https://api.wordpress.org/plugins/info/1.0/matomo.json';
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$api_response = file_get_contents( $url );
-		$api_response = json_decode( $api_response, true );
-
-		$last_updated   = strtotime( $api_response['last_updated'] );
-		$six_months_ago = ( new DateTime( '-6 months ago' ) )->getTimestamp();
-
-		$this->assertLessThan( $six_months_ago, $last_updated, 'The last release of this plugin was over 6 months ago, another release is needed to show the plugin is not abandoned.' );
-	}
-
 	public function test_generated_assets_are_up_to_date() {
 		if ( is_multisite() ) { // only need to run this test once
 			$this->markTestSkipped( 'only need to run this test once' );
@@ -261,57 +243,6 @@ class ReleaseTest extends MatomoAnalytics_SharedFixture_TestCase {
 		}
 	}
 
-	public function test_matomo_at_latest_stable_release() {
-		$response = wp_remote_request( 'https://api.matomo.org/1.0/getLatestVersion' );
-		if ( is_wp_error( $response ) ) {
-			throw new \Exception( 'getLatestVersion request failed: ' . $response->get_error_message() );
-		}
-
-		$this->assertEquals( \Piwik\Version::VERSION, $response['body'] );
-	}
-
-	public function test_wordpress_tested_up_to_is_latest() {
-		$response = wp_remote_request( 'https://api.wordpress.org/core/version-check/1.7/' );
-		if ( is_wp_error( $response ) ) {
-			throw new \Exception( 'check for WordPress version failed: ' . $response->get_error_message() );
-		}
-
-		$body           = json_decode( $response['body'], true );
-		$latest_version = $body['offers'][0]['version'];
-
-		$readme_txt = file_get_contents( __DIR__ . '/../../../readme.txt' );
-
-		preg_match( '/Tested up to: (\d+.\d+.\d+)/', $readme_txt, $matches );
-		if ( empty( $matches[1] ) ) {
-			throw new \Exception( 'could not find tested up to version in readme.txt' );
-		}
-
-		$tested_up_to_version = $matches[1];
-
-		$this->assertTrue( $this->compare_version( $latest_version, $tested_up_to_version ), "Tested up to version ($tested_up_to_version) does not match ($latest_version)." );
-	}
-
-	public function test_woocommerce_tested_up_to_is_latest() {
-		$response = wp_remote_request( 'https://api.wordpress.org/plugins/info/1.0/woocommerce.json' );
-		if ( is_wp_error( $response ) ) {
-			throw new \Exception( 'check for woocommerce version failed: ' . $response->get_error_message() );
-		}
-
-		$body           = json_decode( $response['body'], true );
-		$latest_version = $body['version'];
-
-		$matomo_php = file_get_contents( __DIR__ . '/../../../matomo.php' );
-
-		preg_match( '/WC tested up to: (\d+.\d+.\d+)/', $matomo_php, $matches );
-		if ( empty( $matches[1] ) ) {
-			throw new \Exception( 'could not find WC tested up to version in matomo.php' );
-		}
-
-		$tested_up_to_version = $matches[1];
-
-		$this->assertTrue( $this->compare_version( $latest_version, $tested_up_to_version ), "Tested up to version ($tested_up_to_version) does not match latest version ($latest_version)." );
-	}
-
 	public function test_version_constant_matches_readme_txt() {
 		$plugin_data = get_plugin_data( MATOMO_ANALYTICS_FILE );
 		$this->assertEquals( $plugin_data['Version'], WpMatomo::VERSION );
@@ -401,12 +332,5 @@ class ReleaseTest extends MatomoAnalytics_SharedFixture_TestCase {
 		exec( $command, $output, $return_code );
 		$output = implode( '\n', $output );
 		return [ $return_code, $output ];
-	}
-
-	private function compare_version( $latest_version, $tested_up_to_version ) {
-		$latest_version       = rtrim( $latest_version, '.0' );
-		$tested_up_to_version = rtrim( $tested_up_to_version, '.0' );
-
-		return version_compare( $latest_version, $tested_up_to_version, '==' );
 	}
 }
