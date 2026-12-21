@@ -94,9 +94,9 @@ function install_wordpress() {
   # install wp-cli.phar
   if [ ! -f "$DOCUMENT_ROOT/wp-cli.phar" ]; then
     if [[ -n "$WP_CLI_VERSION" ]]; then
-      curl -L "https://github.com/wp-cli/wp-cli/releases/download/v$WP_CLI_VERSION/wp-cli-$WP_CLI_VERSION.phar" -o $DOCUMENT_ROOT/wp-cli.phar
+      curl -fL "https://github.com/wp-cli/wp-cli/releases/download/v$WP_CLI_VERSION/wp-cli-$WP_CLI_VERSION.phar" -o $DOCUMENT_ROOT/wp-cli.phar
     else
-      curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o $DOCUMENT_ROOT/wp-cli.phar
+      curl -f https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o $DOCUMENT_ROOT/wp-cli.phar
     fi
   fi
   chmod +x $DOCUMENT_ROOT/wp-cli.phar
@@ -669,10 +669,12 @@ EOF
       if [[ ! -d "$WP_TESTS_DIR/data" ]]; then
         cp -r "$WP_DEVELOP_DIR/tests/phpunit/data" "$WP_TESTS_DIR/data"
       fi
+
+      rm -rf "$WP_DEVELOP_DIR"
   fi
 
   if [ ! -f $WP_TESTS_DIR/wp-tests-config.php ]; then
-    curl "https://raw.githubusercontent.com/WordPress/wordpress-develop/$WORDPRESS_GIT_REF/wp-tests-config-sample.php" > "$WP_TESTS_DIR"/wp-tests-config.php
+    curl -fsSL "https://raw.githubusercontent.com/WordPress/wordpress-develop/$WORDPRESS_GIT_REF/wp-tests-config-sample.php" -o "$WP_TESTS_DIR"/wp-tests-config.php
     # remove all forward slashes in the end
     sed -i "s:dirname( __FILE__ ) . '/src/':'$DOCUMENT_ROOT/$WORDPRESS_FOLDER/':" "$WP_TESTS_DIR"/wp-tests-config.php
     sed -i "s/youremptytestdbnamehere/${WP_DB_NAME}_test/" "$WP_TESTS_DIR"/wp-tests-config.php

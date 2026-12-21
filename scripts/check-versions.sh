@@ -33,6 +33,10 @@ tested=$(header 'WC tested up to' matomo.php)
 [ "$(normalize "$latest")" = "$(normalize "$tested")" ] \
   || warn "matomo.php WC tested up to ($tested) is not the latest WooCommerce ($latest)."
 
+pin=$(grep -oP '^WOOCOMMERCE_PLUGIN_VERSION=\K\S+' .env.default)
+[ "$(printf '%s\n' "$tested" "$pin" | sort -V | head -1)" = "$tested" ] \
+  || warn ".env.default WOOCOMMERCE_PLUGIN_VERSION ($pin) is older than matomo.php WC tested up to ($tested)."
+
 last_updated=$(curl -fsSL https://api.wordpress.org/plugins/info/1.0/matomo.json | jq -r '.last_updated' | cut -c1-10)
 [ "$(date -d "$last_updated" +%s)" -gt "$(date -d '6 months ago' +%s)" ] \
   || warn "The last release ($last_updated) is more than 6 months old. Make a release so the plugin does not look abandoned."

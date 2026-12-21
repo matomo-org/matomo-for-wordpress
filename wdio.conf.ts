@@ -108,6 +108,7 @@ export const config: Options.Testrunner = {
   // will be called from there.
   //
   specs: [
+    // The longest specs come first so they start first. The glob adds the remaining specs.
     './tests/e2e/matomo.tag-manager.e2e.ts',
     './tests/e2e/mwp-admin.suggestions.e2e.ts',
     './tests/e2e/matomo-reporting.visitors.e2e.ts',
