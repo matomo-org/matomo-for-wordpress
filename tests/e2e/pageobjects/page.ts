@@ -183,11 +183,7 @@ export default class Page {
     try {
       await browser.waitUntil(async () => {
         return browser.execute(function () {
-          let isAllComplete = true;
-          $('img').each((i, e) => {
-            isAllComplete = isAllComplete && e.complete;
-          });
-          return isAllComplete;
+          return Array.from(document.images).every((e) => e.complete || !e.getClientRects().length);
         });
       }, { timeout: 60000 });
     } catch (e) {
