@@ -169,13 +169,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wp-versions: [ 'latest' ]
+        wp-versions: ${{ fromJSON(github.event_name == 'push' && '["latest"]' || '["latest", "trunk"]') }}
         php-versions: [ '7.4', '8.1' ]
-        include:
-          - wp-versions: 'trunk'
-            php-versions: '7.4'
-          - wp-versions: 'trunk'
-            php-versions: '8.1'
     permissions:
       contents: read  # <--- allows to read repo
     steps:
