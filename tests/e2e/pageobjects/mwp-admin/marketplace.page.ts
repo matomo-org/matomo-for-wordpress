@@ -11,6 +11,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as url from 'url';
 import MwpPage from './page.js';
+import MwpSummaryPage from './summary.page.js';
 import Website from '../../website.js';
 
 const dirname = path.dirname(url.fileURLToPath(import.meta.url));
@@ -350,6 +351,8 @@ class MwpMarketplacePage extends MwpPage {
     allPluginsName.sort();
 
     expect(activatedPlugins).toEqual(allPluginsName);
+
+    await MwpSummaryPage.open();
 
     // make sure headless browsers are tracked otherwise following tests will fail
     await fetch(`${await Website.baseUrl()}/wp-admin/admin-ajax.php`, {
