@@ -114,7 +114,7 @@ class WoocommerceTest extends MatomoAnalytics_SharedFixture_TestCase {
 					'calls'      => [
 						[
 							'addEcommerceItem',
-							10,
+							$this->product_id,
 							'a tiny hat',
 							[ 'Uncategorized' ],
 							12,
@@ -150,7 +150,7 @@ class WoocommerceTest extends MatomoAnalytics_SharedFixture_TestCase {
 
 		$expected_code = <<<EOF
 <script$script_type>$cdata_start
-window._paq = window._paq || []; window._paq.push(["addEcommerceItem","10","a tiny hat",["Uncategorized"],12,2]);window._paq = window._paq || []; window._paq.push(["trackEcommerceCartUpdate","24.00"]);
+window._paq = window._paq || []; window._paq.push(["addEcommerceItem","{$this->product_id}","a tiny hat",["Uncategorized"],12,2]);window._paq = window._paq || []; window._paq.push(["trackEcommerceCartUpdate","24.00"]);
 $cdata_end</script>
 EOF;
 
@@ -173,6 +173,7 @@ EOF;
 		$this->assert_event_scheduled( \WpMatomo\Ecommerce\Base::DELAYED_SERVER_SIDE_TRACKING_HOOK, 2 );
 
 		$tracking_code = $this->simulate_order_received_page_visit();
+		$order_id      = $this->get_order()->get_id();
 
 		$this->assert_event_not_scheduled( \WpMatomo\Ecommerce\Base::DELAYED_SERVER_SIDE_TRACKING_HOOK );
 
@@ -187,10 +188,10 @@ EOF;
 
 		$expected_code = <<<EOF
 <script$script_type>$cdata_start
-window._paq = window._paq || []; window._paq.push(["addEcommerceItem","10","a tiny hat",["Uncategorized"],12,2]);window._paq = window._paq || []; window._paq.push(["trackEcommerceCartUpdate","24.00"]);
+window._paq = window._paq || []; window._paq.push(["addEcommerceItem","{$this->product_id}","a tiny hat",["Uncategorized"],12,2]);window._paq = window._paq || []; window._paq.push(["trackEcommerceCartUpdate","24.00"]);
 $cdata_end</script>
 <script$script_type>$cdata_start
-window._paq = window._paq || []; window._paq.push(["addEcommerceItem","10","a tiny hat",["Uncategorized"],12,2]);window._paq = window._paq || []; window._paq.push(["trackEcommerceOrder","11","24.00",24,"0","0",0]);
+window._paq = window._paq || []; window._paq.push(["addEcommerceItem","{$this->product_id}","a tiny hat",["Uncategorized"],12,2]);window._paq = window._paq || []; window._paq.push(["trackEcommerceOrder","$order_id","24.00",24,"0","0",0]);
 $cdata_end</script>
 EOF;
 
@@ -213,6 +214,7 @@ EOF;
 
 		$this->execute_scheduled_event( \WpMatomo\Ecommerce\Base::DELAYED_SERVER_SIDE_TRACKING_HOOK, true );
 
+		$order_id      = $this->get_order()->get_id();
 		$captured_urls = array_map(
 			function ( $url ) {
 				return preg_replace( '/&cdt=[^&]+/', '&cdt=REMOVED', $url );
@@ -222,8 +224,8 @@ EOF;
 
 		$this->assertEquals(
 			[
-				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&cid=0123456789abcdef&url=&urlref=&idgoal=0&revenue=24.00&ec_items=%5B%5B%2210%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ip_nonce=REMOVED&bots=1',
-				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&cid=0123456789abcdef&url=&urlref=&idgoal=0&revenue=24.00&ec_st=24&ec_items=%5B%5B%2210%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ec_id=11&ip_nonce=REMOVED&bots=1',
+				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&cid=0123456789abcdef&url=&urlref=&idgoal=0&revenue=24.00&ec_items=%5B%5B%22' . $this->product_id . '%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ip_nonce=REMOVED&bots=1',
+				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&cid=0123456789abcdef&url=&urlref=&idgoal=0&revenue=24.00&ec_st=24&ec_items=%5B%5B%22' . $this->product_id . '%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ec_id=' . $order_id . '&ip_nonce=REMOVED&bots=1',
 			],
 			$captured_urls
 		);
@@ -256,6 +258,7 @@ EOF;
 		$tracking_code = $this->simulate_order_received_page_visit();
 		$this->assertEmpty( $tracking_code );
 
+		$order_id      = $this->get_order()->get_id();
 		$captured_urls = array_map(
 			function ( $url ) {
 				return preg_replace( '/&cdt=[^&]+/', '&cdt=REMOVED', $url );
@@ -268,9 +271,9 @@ EOF;
 		$this->assertEquals(
 			[
 				// ecommerce cart tracking request
-				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&_id=REMOVED&url=&urlref=&idgoal=0&revenue=24.00&ec_items=%5B%5B%2210%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ip_nonce=REMOVED&bots=1',
+				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&_id=REMOVED&url=&urlref=&idgoal=0&revenue=24.00&ec_items=%5B%5B%22' . $this->product_id . '%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ip_nonce=REMOVED&bots=1',
 				// ecommerce order tracking request
-				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&_id=REMOVED&url=&urlref=&idgoal=0&revenue=24.00&ec_st=24&ec_items=%5B%5B%2210%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ec_id=11&ip_nonce=REMOVED&bots=1',
+				'http://example.org/wp-content/plugins/matomo/app/matomo.php?idsite=1&rec=1&apiv=1&cdt=REMOVED&_id=REMOVED&url=&urlref=&idgoal=0&revenue=24.00&ec_st=24&ec_items=%5B%5B%22' . $this->product_id . '%22%2C%22a+tiny+hat%22%2C%5B%22Uncategorized%22%5D%2C%2212%22%2C2%5D%5D&ec_id=' . $order_id . '&ip_nonce=REMOVED&bots=1',
 			],
 			$captured_urls
 		);
