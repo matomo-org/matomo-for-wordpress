@@ -93,7 +93,11 @@ function install_wordpress() {
 
   # install wp-cli.phar
   if [ ! -f "$DOCUMENT_ROOT/wp-cli.phar" ]; then
-    curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o $DOCUMENT_ROOT/wp-cli.phar
+    if [[ -n "$WP_CLI_VERSION" ]]; then
+      curl -L "https://github.com/wp-cli/wp-cli/releases/download/v$WP_CLI_VERSION/wp-cli-$WP_CLI_VERSION.phar" -o $DOCUMENT_ROOT/wp-cli.phar
+    else
+      curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o $DOCUMENT_ROOT/wp-cli.phar
+    fi
   fi
   chmod +x $DOCUMENT_ROOT/wp-cli.phar
 
@@ -513,6 +517,8 @@ EOF
 
       if php -r 'exit(version_compare(PHP_VERSION, "7.3", "<") ? 0 : 1);'; then
         WOOCOMMERCE_VERSION="--version=7.6.1"
+      elif [[ -n "$WOOCOMMERCE_PLUGIN_VERSION" ]]; then
+        WOOCOMMERCE_VERSION="--version=$WOOCOMMERCE_PLUGIN_VERSION"
       fi
 
       # install woocommerce
