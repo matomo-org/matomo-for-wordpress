@@ -169,13 +169,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wp-versions: [ 'latest' ]
+        wp-versions: ${{ fromJSON(github.event_name == 'push' && '["latest"]' || '["latest", "trunk"]') }}
         php-versions: [ '7.4', '8.1' ]
-        include:
-          - wp-versions: 'trunk'
-            php-versions: '7.4'
-          - wp-versions: 'trunk'
-            php-versions: '8.1'
     permissions:
       contents: read  # <--- allows to read repo
     steps:
@@ -277,6 +272,17 @@ jobs:
         if: always()
       - run: cat .e2e-docker-out || echo ".e2e-docker-out file does not exist"
         if: always()
+
+  version_checks:
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check versions against the latest upstream releases
+        run: ./scripts/check-versions.sh
 
   checkstyle:
     runs-on: 'ubuntu-latest'

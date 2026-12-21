@@ -68,7 +68,7 @@ export default class Page {
     this.overrideRequestDetails(Page.ipAddressOverride, Page.userAgentOverride, Page.referrerOverride);
 
     let result;
-    result = await Website.retry(3, async () => {
+    result = await Website.retry(5, async () => {
       let r = await browser.url(`${baseUrl}${path}`);
       if (await $('#user_login').isExisting()) {
         await Website.login(); // logged out for some reason
@@ -86,7 +86,7 @@ export default class Page {
       }
 
       return r;
-    });
+    }, 5000);
 
     await this.addStylesToPage(`
     * {
@@ -183,11 +183,7 @@ export default class Page {
     try {
       await browser.waitUntil(async () => {
         return browser.execute(function () {
-          let isAllComplete = true;
-          $('img').each((i, e) => {
-            isAllComplete = isAllComplete && e.complete;
-          });
-          return isAllComplete;
+          return Array.from(document.images).every((e) => e.complete || !e.getClientRects().length);
         });
       }, { timeout: 60000 });
     } catch (e) {

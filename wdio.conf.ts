@@ -108,6 +108,13 @@ export const config: Options.Testrunner = {
   // will be called from there.
   //
   specs: [
+    // The longest specs come first so they start first. The glob adds the remaining specs.
+    './tests/e2e/matomo.tag-manager.e2e.ts',
+    './tests/e2e/mwp-admin.suggestions.e2e.ts',
+    './tests/e2e/matomo-reporting.visitors.e2e.ts',
+    './tests/e2e/matomo-admin.privacy.e2e.ts',
+    './tests/e2e/matomo-reporting.acquisition.e2e.ts',
+    './tests/e2e/matomo-reporting.behaviour.e2e.ts',
     './tests/e2e/**/*.e2e.ts',
   ],
   // Patterns to exclude. (all executed without parallelism before these tests, see wdio.conf.tracking.ts)

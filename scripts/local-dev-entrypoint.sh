@@ -93,7 +93,11 @@ function install_wordpress() {
 
   # install wp-cli.phar
   if [ ! -f "$DOCUMENT_ROOT/wp-cli.phar" ]; then
-    curl https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o $DOCUMENT_ROOT/wp-cli.phar
+    if [[ -n "$WP_CLI_VERSION" ]]; then
+      curl -fL "https://github.com/wp-cli/wp-cli/releases/download/v$WP_CLI_VERSION/wp-cli-$WP_CLI_VERSION.phar" -o $DOCUMENT_ROOT/wp-cli.phar
+    else
+      curl -f https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o $DOCUMENT_ROOT/wp-cli.phar
+    fi
   fi
   chmod +x $DOCUMENT_ROOT/wp-cli.phar
 
@@ -513,6 +517,8 @@ EOF
 
       if php -r 'exit(version_compare(PHP_VERSION, "7.3", "<") ? 0 : 1);'; then
         WOOCOMMERCE_VERSION="--version=7.6.1"
+      elif [[ -n "$WOOCOMMERCE_PLUGIN_VERSION" ]]; then
+        WOOCOMMERCE_VERSION="--version=$WOOCOMMERCE_PLUGIN_VERSION"
       fi
 
       # install woocommerce
@@ -641,44 +647,34 @@ EOF
 
   # setup everything required for unit tests
   if [ "$WORDPRESS_VERSION" = "trunk" ]; then
-    WORDPRESS_SVN_FOLDER="trunk"
+    WORDPRESS_GIT_REF="trunk"
+  elif [[ "$WORDPRESS_VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    WORDPRESS_GIT_REF="$WORDPRESS_VERSION.0"
   else
-    WORDPRESS_SVN_FOLDER="tags/$WORDPRESS_VERSION"
-  fi
-
-  # sandbox/proxy compatibility for svn
-  SANDBOX_SVN_PROXY="${https_proxy:-${HTTPS_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}"
-  if [[ -n "$SANDBOX_SVN_PROXY" ]]; then
-    SANDBOX_SVN_PROXY_NOSCHEME="${SANDBOX_SVN_PROXY#*://}"
-    SANDBOX_SVN_PROXY_HOST="${SANDBOX_SVN_PROXY_NOSCHEME%%:*}"
-    SANDBOX_SVN_PROXY_PORT="${SANDBOX_SVN_PROXY_NOSCHEME##*:}"
-    if [[ "$SANDBOX_SVN_PROXY_PORT" = "$SANDBOX_SVN_PROXY_HOST" ]]; then
-      SANDBOX_SVN_PROXY_PORT=3128
-    fi
-    mkdir -p "${HOME:-/root}/.subversion"
-    cat > "${HOME:-/root}/.subversion/servers" <<EOF
-[global]
-http-proxy-host = $SANDBOX_SVN_PROXY_HOST
-http-proxy-port = $SANDBOX_SVN_PROXY_PORT
-EOF
+    WORDPRESS_GIT_REF="$WORDPRESS_VERSION"
   fi
 
   if [[ ! -d "$WP_TESTS_DIR/includes" || ! -d "$WP_TESTS_DIR/data" ]];
   then
       mkdir -p $WP_TESTS_DIR
+      echo "checking out phpunit includes and data..."
+      WP_DEVELOP_DIR=$( mktemp -d )
+      curl -sSfL "https://codeload.github.com/WordPress/wordpress-develop/tar.gz/$WORDPRESS_GIT_REF" \
+        | tar -xz -C "$WP_DEVELOP_DIR" --strip-components=1 --wildcards '*/tests/phpunit/includes/*' '*/tests/phpunit/data/*'
+
       if [[ ! -d "$WP_TESTS_DIR/includes" ]]; then
-        echo "checking out phpunit includes..."
-        svn co --quiet https://develop.svn.wordpress.org/$WORDPRESS_SVN_FOLDER/tests/phpunit/includes/ $WP_TESTS_DIR/includes
+        cp -r "$WP_DEVELOP_DIR/tests/phpunit/includes" "$WP_TESTS_DIR/includes"
       fi
 
       if [[ ! -d "$WP_TESTS_DIR/data" ]]; then
-        echo "checking out phpunit data..."
-        svn co --quiet https://develop.svn.wordpress.org/$WORDPRESS_SVN_FOLDER/tests/phpunit/data/ $WP_TESTS_DIR/data
+        cp -r "$WP_DEVELOP_DIR/tests/phpunit/data" "$WP_TESTS_DIR/data"
       fi
+
+      rm -rf "$WP_DEVELOP_DIR"
   fi
 
   if [ ! -f $WP_TESTS_DIR/wp-tests-config.php ]; then
-    curl https://develop.svn.wordpress.org/$WORDPRESS_SVN_FOLDER/wp-tests-config-sample.php > "$WP_TESTS_DIR"/wp-tests-config.php
+    curl -fsSL "https://raw.githubusercontent.com/WordPress/wordpress-develop/$WORDPRESS_GIT_REF/wp-tests-config-sample.php" -o "$WP_TESTS_DIR"/wp-tests-config.php
     # remove all forward slashes in the end
     sed -i "s:dirname( __FILE__ ) . '/src/':'$DOCUMENT_ROOT/$WORDPRESS_FOLDER/':" "$WP_TESTS_DIR"/wp-tests-config.php
     sed -i "s/youremptytestdbnamehere/${WP_DB_NAME}_test/" "$WP_TESTS_DIR"/wp-tests-config.php
