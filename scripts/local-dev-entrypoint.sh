@@ -659,9 +659,8 @@ EOF
       mkdir -p $WP_TESTS_DIR
       echo "checking out phpunit includes and data..."
       WP_DEVELOP_DIR=$( mktemp -d )
-      git clone --quiet --depth 1 --branch "$WORDPRESS_GIT_REF" --filter=blob:none --no-checkout https://github.com/WordPress/wordpress-develop.git "$WP_DEVELOP_DIR"
-      git -C "$WP_DEVELOP_DIR" sparse-checkout set --no-cone /tests/phpunit/includes/ /tests/phpunit/data/
-      git -C "$WP_DEVELOP_DIR" checkout --quiet
+      curl -sSfL "https://codeload.github.com/WordPress/wordpress-develop/tar.gz/$WORDPRESS_GIT_REF" \
+        | tar -xz -C "$WP_DEVELOP_DIR" --strip-components=1 --wildcards '*/tests/phpunit/includes/*' '*/tests/phpunit/data/*'
 
       if [[ ! -d "$WP_TESTS_DIR/includes" ]]; then
         cp -r "$WP_DEVELOP_DIR/tests/phpunit/includes" "$WP_TESTS_DIR/includes"
